@@ -10,13 +10,16 @@ from typing import Any
 from tender_killer.analysis_operator_view_service import build_analysis_operator_view
 from tender_killer.analysis_facts_service import build_analysis_facts
 from tender_killer.analysis_passport_service import build_analysis_tz_passport
+from tender_killer.customer_history_service import customer_history_rows
 from tender_killer.customer_risk_service import build_customer_risk_profile
+from tender_killer.database import connect_database
 from tender_killer.decision_service import build_tender_decision
 from tender_killer.economics import build_economics_summary
 from tender_killer.eis_reference_service import build_eis_reference
 from tender_killer.filter_store import FilterProfileCollection, NamedFilterProfile
 from tender_killer.filters import FilterProfile
 from tender_killer.market_state import extract_market_state
+from tender_killer.procedure_classification_service import classify_procurement_procedure
 from tender_killer.quick_search import expand_quick_search_exclude_keywords
 from tender_killer.quick_search import expand_quick_search_keywords
 from tender_killer.schema import ensure_analysis_table
@@ -79,7 +82,9 @@ def build_tender_list_query(query: dict[str, str]) -> TenderListQuery:
     where_sql = f" WHERE {' AND '.join(filters)}" if filters else ""
     select_sql = (
         "SELECT tenders.source, tenders.external_id, url, title, customer, region, price, currency, status, "
-        "status_normalized, law, region_code, source_family, procedure_type, customer_inn, "
+        "status_normalized, law, region_code, source_family, procedure_type, legal_method, "
+        "platform_mechanism, procedure_group, procedure_display_label, procedure_confidence, "
+        "procedure_classification_json, customer_inn, "
         "published_at, deadline_at, delivery_place, category, okpd2, "
         "documents_json, tenders.raw_payload_json AS raw_payload_json, "
         "tenders.updated_at, COALESCE(workflow.workflow_status, 'new') AS workflow_status, "
@@ -155,6 +160,15 @@ def _build_filters(query: dict[str, str]) -> tuple[list[str], list[Any]]:
     if procedure_values := _lower_value_tuple(query.get("procedure_type")):
         filters.append(_in_clause("tenders.procedure_type", procedure_values))
         params.extend(procedure_values)
+    if legal_method_values := _lower_value_tuple(query.get("legal_method")):
+        filters.append(_in_clause("tenders.legal_method", legal_method_values))
+        params.extend(legal_method_values)
+    if platform_mechanism_values := _lower_value_tuple(query.get("platform_mechanism")):
+        filters.append(_in_clause("tenders.platform_mechanism", platform_mechanism_values))
+        params.extend(platform_mechanism_values)
+    if procedure_group_values := _lower_value_tuple(query.get("procedure_group")):
+        filters.append(_in_clause("tenders.procedure_group", procedure_group_values))
+        params.extend(procedure_group_values)
     if customer_inn_values := _digit_value_tuple(query.get("customer_inn")):
         filters.append(_in_clause("tenders.customer_inn", customer_inn_values))
         params.extend(customer_inn_values)
@@ -473,6 +487,16 @@ def _row_to_list_item(row: sqlite3.Row, database_path: str | Path) -> dict[str, 
     document_records = _document_records_for_decision(documents_total, document_text_ready_count)
     raw_payload_json = payload.pop("raw_payload_json", None)
     raw_payload = _json_object(raw_payload_json)
+    procedure_classification_json = payload.pop("procedure_classification_json", None)
+    procedure_classification = _procedure_classification_from_payload(payload, raw_payload, procedure_classification_json)
+    payload["procedure_classification"] = procedure_classification
+    payload["legal_method"] = payload.get("legal_method") or procedure_classification.get("legal_method")
+    payload["platform_mechanism"] = payload.get("platform_mechanism") or procedure_classification.get("platform_mechanism")
+    payload["procedure_group"] = payload.get("procedure_group") or procedure_classification.get("procedure_group")
+    payload["procedure_display_label"] = payload.get("procedure_display_label") or procedure_classification.get(
+        "display_label"
+    )
+    payload["procedure_confidence"] = payload.get("procedure_confidence") or procedure_classification.get("confidence")
     context_payload = {**payload, "raw_payload": raw_payload}
     analysis = _analysis_from_list_row(payload)
     payload["documents_count"] = documents_total
@@ -486,7 +510,7 @@ def _row_to_list_item(row: sqlite3.Row, database_path: str | Path) -> dict[str, 
             "market_state": payload["market_state"],
             "analysis": analysis,
         },
-        _customer_history_rows(database_path, context_payload),
+        customer_history_rows(database_path, context_payload),
     )
     profiles = TenderStore(database_path).get_product_profiles(payload["source"], payload["external_id"])
     payload["economics"] = (
@@ -517,45 +541,15 @@ def _row_to_list_item(row: sqlite3.Row, database_path: str | Path) -> dict[str, 
     return payload
 
 
-def _customer_history_rows(
-    database_path: str | Path,
-    tender: dict[str, Any],
-    *,
-    limit: int = 25,
-) -> list[dict[str, Any]]:
-    customer_inn = str(tender.get("customer_inn") or "").strip()
-    customer = str(tender.get("customer") or "").strip()
-    if customer_inn:
-        where = "customer_inn = ?"
-        params: list[Any] = [customer_inn]
-    elif customer:
-        where = "LOWER(customer) = LOWER(?)"
-        params = [customer]
-    else:
-        return []
-
-    with _connect(database_path) as connection:
-        rows = connection.execute(
-            f"""
-            SELECT source, external_id, title, customer, customer_inn, price, status,
-                   status_normalized, law, raw_payload_json, updated_at
-            FROM tenders
-            WHERE {where}
-              AND NOT (source = ? AND external_id = ?)
-            ORDER BY updated_at DESC, external_id DESC
-            LIMIT ?
-            """,
-            [*params, tender["source"], tender["external_id"], max(1, int(limit))],
-        ).fetchall()
-
-    history: list[dict[str, Any]] = []
-    for row in rows:
-        item = dict(row)
-        raw_payload_json = item.pop("raw_payload_json", None)
-        item["raw_payload"] = _json_object(raw_payload_json)
-        item["market_state"] = extract_market_state(item)
-        history.append(item)
-    return history
+def _procedure_classification_from_payload(
+    payload: dict[str, Any],
+    raw_payload: dict[str, Any],
+    classification_json: str | None,
+) -> dict[str, Any]:
+    stored = _json_object(classification_json)
+    if stored.get("version") == 1:
+        return stored
+    return classify_procurement_procedure({**payload, "raw_payload": raw_payload})
 
 
 def _analysis_from_list_row(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -640,9 +634,7 @@ def _json_object(value: str | None) -> dict[str, Any]:
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)
 
 
 def _int_query(value: str | None, default: int) -> int:

@@ -11,7 +11,11 @@ import httpx
 
 from tender_killer.analysis_service import analyze_tender_payload
 from tender_killer.api_handlers import build_tender_report_response
+from tender_killer.api_handlers import handle_delete_request
+from tender_killer.api_handlers import handle_get_request
+from tender_killer.api_handlers import handle_patch_request
 from tender_killer.api_handlers import handle_post_request
+from tender_killer.api_handlers import handle_put_request
 from tender_killer.api_handlers import rebuild_product_profiles
 from tender_killer.api_handlers import update_tender_workflow
 from tender_killer.database_view_service import get_database_table_payload
@@ -21,6 +25,7 @@ from tender_killer.document_service import extract_tender_document_text_payload
 from tender_killer.models import Tender
 from tender_killer.models import TenderDocument
 from tender_killer.models import TenderItem
+from tender_killer.models import ProductProfile
 from tender_killer.notification_service import send_tender_notification_payload
 from tender_killer.pipeline import PipelineStats
 from tender_killer.search_service import run_search_payload
@@ -148,6 +153,16 @@ def test_list_database_tables_payload_returns_admin_readonly_tables(tmp_path):
         {"name": "tender_analysis", "rows": 0},
         {"name": "tender_workflow", "rows": 0},
         {"name": "product_profiles", "rows": 0},
+        {"name": "finance_deals", "rows": 0},
+        {"name": "finance_positions", "rows": 0},
+        {"name": "finance_operations", "rows": 0},
+        {"name": "finance_tax_settings", "rows": 0},
+        {"name": "finance_categories", "rows": 27},
+        {"name": "finance_recurring_templates", "rows": 0},
+        {"name": "finance_partners", "rows": 0},
+        {"name": "finance_partner_operations", "rows": 0},
+        {"name": "finance_monthly_closures", "rows": 0},
+        {"name": "finance_import_exports", "rows": 0},
         {"name": "source_runs", "rows": 0},
     ]
 
@@ -190,6 +205,111 @@ def test_list_source_runs_payload_returns_source_checkpoints_for_site(tmp_path):
     by_source = {row["source"]: row for row in payload["sources"]}
     assert by_source["mosreg_market"]["last_error"] == "timeout"
     assert by_source["moscow_supplier_portal"]["source"] == "moscow_supplier_portal"
+
+
+def test_finance_api_creates_deal_and_manages_operations(tmp_path):
+    store = TenderStore(tmp_path / "tenders.sqlite")
+    store.initialize()
+    store.upsert_tender(
+        Tender(
+            source="mosreg_market",
+            external_id="finance-api",
+            url="https://market.mosreg.ru/Trade/ViewTrade/finance-api",
+            title="Поставка бумаги",
+            customer="Школа",
+            price=50000.0,
+        )
+    )
+    store.upsert_product_profiles(
+        "mosreg_market",
+        "finance-api",
+        [
+            ProductProfile(
+                tender_source="mosreg_market",
+                tender_external_id="finance-api",
+                position_index=1,
+                product_name="Бумага",
+                quantity=5,
+                unit="пачка",
+                raw_payload={"economics": {"unit_cost": 1000.0}},
+            )
+        ],
+    )
+
+    created = handle_post_request(
+        store.database_path,
+        "/api/tenders/mosreg_market/finance-api/finance/create",
+        {},
+    )
+    deal_id = int(created.payload["deal"]["id"])
+    added_operation = handle_post_request(
+        store.database_path,
+        f"/api/finance/deals/{deal_id}/operations",
+        {"operation_type": "expense", "category": "documents", "amount_plan": 1000},
+    )
+    operation_id = max(operation["id"] for operation in added_operation.payload["operations"])
+    patched_operation = handle_patch_request(
+        store.database_path,
+        f"/api/finance/operations/{operation_id}",
+        {"amount_fact": 900, "payment_status": "paid"},
+    )
+    deleted_operation = handle_delete_request(store.database_path, f"/api/finance/operations/{operation_id}")
+    deals = handle_get_request(store.database_path, "/api/finance/deals", {})
+    summary = handle_get_request(store.database_path, "/api/finance/summary", {})
+
+    assert created.status == 200
+    assert created.payload["created"] is True
+    assert patched_operation.payload["calculated_summary"]["expenses_fact"] >= 900
+    assert all(operation["id"] != operation_id for operation in deleted_operation.payload["operations"])
+    assert deals.payload["total"] == 1
+    assert summary.payload["deals_count"] == 1
+
+
+def test_finance_api_manages_general_operations_partners_and_tax_settings(tmp_path):
+    store = TenderStore(tmp_path / "tenders.sqlite")
+    store.initialize()
+
+    general_operation = handle_post_request(
+        store.database_path,
+        "/api/finance/operations/general",
+        {"operation_type": "expense", "category": "accounting", "amount_fact": 2500},
+    )
+    operations = handle_get_request(store.database_path, "/api/finance/operations", {"scope": "general"})
+    partners = handle_get_request(store.database_path, "/api/finance/partners", {})
+    partner_id = int(partners.payload["partners"][0]["id"])
+    partner_operation = handle_post_request(
+        store.database_path,
+        f"/api/finance/partners/{partner_id}/operations",
+        {"operation_type": "additional_investment", "amount": 100000},
+    )
+    tax_settings = handle_put_request(
+        store.database_path,
+        "/api/finance/tax-settings/2026",
+        {"usn_rate_percent": 7, "fixed_contribution_amount": 10000},
+    )
+    taxes = handle_get_request(store.database_path, "/api/finance/taxes", {"year": "2026"})
+
+    assert general_operation.status == 200
+    assert general_operation.payload["operation"]["operation_scope"] == "general"
+    assert operations.payload["total"] == 1
+    assert partner_operation.payload["totals"]["balance"] == 100000.0
+    assert tax_settings.payload["settings"]["usn_rate_percent"] == 7.0
+    assert taxes.payload["settings"]["usn_rate_percent"] == 7.0
+
+
+def test_finance_api_downloads_template_and_export_as_binary(tmp_path):
+    store = TenderStore(tmp_path / "tenders.sqlite")
+    store.initialize()
+
+    template = handle_get_request(store.database_path, "/api/finance/template.xlsx", {})
+    export = handle_get_request(store.database_path, "/api/finance/export.xlsx", {})
+
+    assert template.kind == "binary"
+    assert export.kind == "binary"
+    assert template.payload["filename"] == "finance_template.xlsx"
+    assert export.payload["filename"] == "finance_report.xlsx"
+    assert template.payload["body"].startswith(b"PK")
+    assert export.payload["body"].startswith(b"PK")
 
 
 def test_get_database_table_payload_returns_columns_and_rows(tmp_path):

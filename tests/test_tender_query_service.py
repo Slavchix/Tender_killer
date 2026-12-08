@@ -39,6 +39,40 @@ def test_tender_query_service_returns_total_limit_and_offset(tmp_path):
     assert payload["items"][0]["decision"] is None
 
 
+def test_tender_query_service_includes_and_filters_procedure_classification(tmp_path):
+    store = TenderStore(tmp_path / "tenders.sqlite")
+    store.initialize()
+    store.upsert_tender(
+        Tender(
+            source="moscow_supplier_portal",
+            external_id="Auction10206191",
+            url="https://zakupki.mos.ru/auction/10206191",
+            title="Supplier portal quotation session",
+            raw_payload={"methodName": "Котировочная сессия"},
+        )
+    )
+    store.upsert_tender(
+        Tender(
+            source="eis",
+            external_id="auction-44",
+            url="https://zakupki.gov.ru/epz/order/notice/ea20/view/common-info.html",
+            title="Formal auction",
+            raw_payload={"procedureType": "Электронный аукцион"},
+        )
+    )
+
+    payload = list_tenders_payload(store.database_path, {"legal_method": "small_purchase"})
+
+    assert payload["total"] == 1
+    item = payload["items"][0]
+    assert item["external_id"] == "Auction10206191"
+    assert item["legal_method"] == "small_purchase"
+    assert item["platform_mechanism"] == "mini_auction"
+    assert item["procedure_group"] == "small_purchase"
+    assert item["procedure_display_label"] == "Котировочная сессия"
+    assert item["procedure_classification"]["display_label"] == "Котировочная сессия"
+
+
 def test_tender_query_service_includes_market_state_and_saved_economics(tmp_path):
     store = TenderStore(tmp_path / "tenders.sqlite")
     store.initialize()

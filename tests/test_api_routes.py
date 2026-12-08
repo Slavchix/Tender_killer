@@ -1,5 +1,9 @@
 from tender_killer.api_routes import (
     parse_database_table_path,
+    parse_finance_deal_path,
+    parse_finance_operation_path,
+    parse_finance_partner_path,
+    parse_finance_tax_settings_path,
     parse_product_profile_auto_economics_accept_path,
     parse_product_profile_auto_economics_path,
     parse_product_profile_economics_assumptions_path,
@@ -37,6 +41,27 @@ def test_parse_tender_path_rejects_wrong_suffix_or_shape() -> None:
 def test_parse_database_table_path_decodes_single_table_name() -> None:
     assert parse_database_table_path("/api/db/tables/source_runs") == "source_runs"
     assert parse_database_table_path("/api/db/tables/source_runs/extra") is None
+
+
+def test_parse_finance_paths_decode_ids_and_suffixes() -> None:
+    deal_route = parse_finance_deal_path("/api/finance/deals/12/snapshot/refresh", suffix="snapshot/refresh")
+    operation_route = parse_finance_operation_path("/api/finance/operations/44")
+    partner_route = parse_finance_partner_path("/api/finance/partners/3/operations", suffix="operations")
+    tax_route = parse_finance_tax_settings_path("/api/finance/tax-settings/2026")
+
+    assert deal_route is not None
+    assert deal_route.deal_id == 12
+    assert operation_route is not None
+    assert operation_route.operation_id == 44
+    assert partner_route is not None
+    assert partner_route.partner_id == 3
+    assert tax_route is not None
+    assert tax_route.year == 2026
+    assert parse_finance_deal_path("/api/finance/deals/0") is None
+    assert parse_finance_deal_path("/api/finance/deals/12/bad", suffix="snapshot/refresh") is None
+    assert parse_finance_operation_path("/api/finance/operations/nope") is None
+    assert parse_finance_partner_path("/api/finance/partners/0") is None
+    assert parse_finance_tax_settings_path("/api/finance/tax-settings/year") is None
 
 
 def test_parse_product_profile_economics_path_decodes_position_route() -> None:

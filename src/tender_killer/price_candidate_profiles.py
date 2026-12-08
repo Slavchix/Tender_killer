@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.product_profile_service import ensure_product_profiles
 
 
@@ -34,8 +34,7 @@ def _tender_items_by_position(
     source: str,
     external_id: str,
 ) -> dict[int, dict[str, Any]]:
-    with sqlite3.connect(database_path) as connection:
-        connection.row_factory = sqlite3.Row
+    with connect_database(database_path) as connection:
         rows = connection.execute(
             """
             SELECT position_index, quantity, unit

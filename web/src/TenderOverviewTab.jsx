@@ -1,5 +1,8 @@
 import { ExternalLink, ShieldAlert } from 'lucide-react'
 import { sourceLabels } from './constants'
+import { ProcedureBadge } from './ProcedureBadge'
+import { procedureEvidenceItems, procedureMeaning, procedureTone } from './procedureDisplay'
+import { TenderCustomerHistoryPanel } from './TenderCustomerHistoryPanel'
 import { Info } from './TenderDetailsShared'
 
 export function TenderOverviewTab({ tender, raw }) {
@@ -25,7 +28,34 @@ export function TenderOverviewTab({ tender, raw }) {
         <Info label="Категория" value={category} />
         <Info label="ОКПД2" value={tender.okpd2 || raw.Koz2Value || 'не найден'} />
       </div>
+      <ProcedureClassificationPanel tender={tender} />
       <CustomerEisPanel tender={tender} />
+      <TenderCustomerHistoryPanel tender={tender} />
+    </section>
+  )
+}
+
+function ProcedureClassificationPanel({ tender }) {
+  const evidence = procedureEvidenceItems(tender)
+
+  return (
+    <section className={`procedure-classification-panel ${procedureTone(tender)}`} aria-label="Тип процедуры">
+      <div className="procedure-classification-head">
+        <div>
+          <span>Тип процедуры</span>
+          <strong><ProcedureBadge tender={tender} /></strong>
+        </div>
+        <p>{procedureMeaning(tender)}</p>
+      </div>
+      {!!evidence.length && (
+        <div className="procedure-evidence-list">
+          {evidence.map((item) => (
+            <span key={`${item.source}-${item.field}-${item.value}`}>
+              {item.field}: {item.value}
+            </span>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

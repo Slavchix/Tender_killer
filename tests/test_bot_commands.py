@@ -86,7 +86,7 @@ def test_format_filter_profile_shows_sources_and_core_filters(tmp_path):
     assert "Регион: Москва" in text
     assert "Цена: 10 000 - 500 000" in text
     assert "ОКПД2: 17.12" in text
-    assert "Площадки: Москва: zakupki.mos.ru; МО: market.mosreg.ru" in text
+    assert "Площадки: Портал поставщиков: Москва; Маркет МО" in text
     assert "Только активные: да" in text
 
 
@@ -115,7 +115,7 @@ def test_format_search_summary_shows_failed_source_names():
     assert "Уже известных релевантных: 22" in text
     assert "44-ФЗ: 26" in text
     assert "Москва: 22" in text
-    assert "Москва: zakupki.mos.ru: 24" in text
+    assert "Портал поставщиков: Москва: 24" in text
     assert "Упали источники: moscow_supplier_portal" in text
     assert "moscow_supplier_portal: HTTP Error 500" in text
 
@@ -251,7 +251,7 @@ def test_format_profile_details_shows_law_stage_region_price_sources():
     assert "Этап: прием предложений" in text
     assert "Регионы: Московская область" in text
     assert "Цена: 10 000 - 500 000" in text
-    assert "Площадки: МО: market.mosreg.ru" in text
+    assert "Площадки: Маркет МО" in text
 
 
 def test_profile_toggle_command_disables_profile(tmp_path):

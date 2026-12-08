@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.schema import initialize_schema
 from tender_killer.supplier_price_discovery_policy import tender_price_discovery_policy_for_tender
 from tender_killer.supplier_price_discovery_workflows import run_tender_supplier_price_discovery
@@ -123,6 +124,30 @@ def _update_job(job_id: str, updates: dict[str, Any], *, database_path: str | Pa
     now = time.time()
     job_snapshot: dict[str, Any] | None = None
     resolved_database_path = Path(database_path) if database_path is not None else None
+    terminal_status = updates.get("status") in {JOB_STATUS_SUCCEEDED, JOB_STATUS_FAILED}
+    if terminal_status and resolved_database_path is not None:
+        with _LOCK:
+            job = _JOBS.get(job_id)
+            if job is not None:
+                job_snapshot = dict(job)
+                job_snapshot.update(updates)
+                job_snapshot["updated_at"] = now
+            else:
+                job_snapshot = None
+        if job_snapshot is None:
+            existing = _load_job(resolved_database_path, job_id, include_private=True)
+            if existing is None:
+                return
+            existing.update(updates)
+            existing["updated_at"] = now
+            job_snapshot = existing
+        _store_job(resolved_database_path, job_snapshot)
+        with _LOCK:
+            job = _JOBS.get(job_id)
+            if job is not None:
+                job.update(updates)
+                job["updated_at"] = now
+        return
     with _LOCK:
         job = _JOBS.get(job_id)
         if job is not None:
@@ -156,8 +181,7 @@ def _job_snapshot(job: dict[str, Any]) -> dict[str, Any]:
 
 def _connect(database_path: Path) -> sqlite3.Connection:
     database_path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
+    connection = connect_database(database_path)
     initialize_schema(connection)
     return connection
 

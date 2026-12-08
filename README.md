@@ -2,7 +2,7 @@
 
 ## Current Handoff Snapshot
 
-Date: 2026-06-24.
+Date: 2026-07-24.
 
 Current branch/worktree: `codex/moscow-mo-parser` in `C:\Users\zinin.v.a\Documents\tender_killer`.
 
@@ -14,69 +14,65 @@ Authoritative next-session starter prompt:
 Сначала прочитай:
 - `README.md`
 - `memory/project-context.md`
-- `src/tender_killer/analysis_context_pack_service.py`
-- `src/tender_killer/analysis_facts_service.py`
-- `src/tender_killer/analysis_history_service.py`
-- `src/tender_killer/analysis_operator_view_service.py`
-- `src/tender_killer/analysis_prompt_context_service.py`
-- `src/tender_killer/reports.py`
-
-Правило сессий:
-- Эта рабочая папка сейчас содержит параллельные незакоммиченные изменения ТЗ и экономики.
-- В ТЗ-сессии не трогай экономику/price discovery без явного запроса.
-- В экономической сессии не трогай анализ ТЗ без явного запроса.
-- При коммите staging делать только по явному списку файлов.
-
-Текущая ТЗ-пачка, еще не закоммичена:
-- `src/tender_killer/analysis_context_pack_service.py`
-- `src/tender_killer/analysis_facts_service.py`
-- `src/tender_killer/analysis_history_service.py`
-- `src/tender_killer/analysis_operator_view_service.py`
-- `src/tender_killer/analysis_prompt_context_service.py`
-- `src/tender_killer/reports.py`
-- `tests/test_analysis_456_features.py`
-- `tests/test_analysis_context_pack_service.py`
-- `tests/test_analysis_operator_view_service.py`
-- `tests/test_analysis_prompt_context_service.py`
-- `tests/test_analysis_saas_level.py`
-
-Что в ТЗ-пачке сделано:
-- `analysis_history_service` строит `condition_diff` v2 из `operator_view.condition_groups`: added/removed/changed, highlights, документы и признак изменения action plan.
-- `analysis_operator_view_service` расширил семейства условий и источниковую иерархию: оплата/аванс/закрывающие документы, поставка, обеспечение, удержания, расторжение, ограничения участников и обеспечение заявки выбирают более авторитетный источник по теме.
-- `analysis_context_pack_service` и `analysis_facts_service` лучше распознают `bid_security`, `participant_restrictions`, `termination`, `retentions`.
-- `analysis_prompt_context_service` теперь передает будущему агенту не только факты, evidence и context pack, но и `condition_groups` плюс `condition_diff` v2; agent contract требует сохранять family/source binding при правке условий.
-- Word SaaS-блоки больше не используют `AI-вопросы` / `Tender playbooks`: заголовки стали `Контрольные вопросы ТЗ`, `Плейбуки оператора`, `Рабочий статус ТЗ`.
-
-Проверки ТЗ в этой сессии:
-- red: новые тесты падали на отсутствующем `condition_schema` и старом Word-заголовке.
-- green: `3 passed` для новых targeted tests.
-- related: `27 passed` для `tests/test_analysis_prompt_context_service.py tests/test_analysis_saas_level.py tests/test_reports.py`.
-- related: `48 passed` для `tests/test_analysis_456_features.py tests/test_analysis_context_pack_service.py tests/test_analysis_facts_service.py tests/test_analysis_operator_view_service.py tests/test_analysis_passport_service.py tests/test_analysis_service.py`.
-
-Параллельная экономика в этой же рабочей папке, не трогать из ТЗ-сессии:
-- `src/tender_killer/price_candidate_service.py`
-- `src/tender_killer/price_memory_service.py`
-- `src/tender_killer/schema.py`
+- `src/tender_killer/procedure_classification_service.py`
+- `src/tender_killer/tender_metadata.py`
 - `src/tender_killer/storage.py`
-- `tests/test_api_handlers.py`
-- `tests/test_frontend_contract.py`
-- `tests/test_price_candidate_service.py`
-- `web/src/TenderEconomicsSuppliers.jsx`
-- `web/src/styles.css`
+- `src/tender_killer/tender_query_service.py`
+- `src/tender_killer/tender_detail_service.py`
+- `web/src/procedureDisplay.js`
+- `web/src/ProcedureBadge.jsx`
+- `web/src/FiltersPanel.jsx`
+- `web/src/TenderList.jsx`
+- `web/src/TenderOverviewTab.jsx`
 
-Что видно по параллельной экономике:
-- price passport получил воронку качества `funnel_steps`.
-- trusted supplier rule добавляет правило поставщика: НДС считаем включенным, доставка +3%, но оператор все равно проверяет карточку/КП.
-- price memory получил list/archive API и поля `entry_status`, `archived_at`, `archive_reason`.
-- UI показывает шаги паспорта цены, `Память цен`, `Правило`, `НДС по правилу`, `доставка по правилу`.
+Текущий фокус: классификация способа закупки. Не трогай price parsers, economics price discovery, автозаполнение и поведение подачи заявки без отдельного запроса.
+
+Что реализовано в текущем незакоммиченном срезе:
+- Новый backend-классификатор `classify_procurement_procedure(...)` в `src/tender_killer/procedure_classification_service.py`.
+- Он различает `small_purchase`, `sole_supplier_44fz`, `auction_44fz`, `contest_44fz`, `request_for_quotations_44fz`, `commercial_or_223fz`, `unknown`.
+- Он отдельно хранит `platform_mechanism`: `mini_auction`, `electronic_auction`, `offer_selection`, `catalog_purchase`, `direct_offer`, `quote_request`, `unknown`.
+- Ключевое правило: `Котировочная сессия` на `zakupki.mos.ru` = малая закупка / mini-auction, не `request_for_quotations_44fz`.
+- Цена до 600 000 руб. является только weak evidence и не классифицирует закупку сама по себе.
+- `ст. 93`, `п. 4 ч. 1 ст. 93`, `п. 5 ч. 1 ст. 93`, `ч. 12 ст. 93` дают признак sole-supplier-like / малой закупки с `basis_article`.
+- 223-ФЗ и коммерческие процедуры не принудительно мапятся в 44-ФЗ.
+
+Новые SQLite/API поля:
+- `legal_method`
+- `platform_mechanism`
+- `procedure_group`
+- `procedure_display_label`
+- `procedure_confidence`
+- `procedure_classification_json`
+
+Совместимость:
+- Старое поле `procedure_type` сохраняется как технический fallback и не удаляется.
+- Старые базы мигрируют через `ALTER TABLE` только если колонок нет.
+- Список, detail payload и dashboard queues отдают `procedure_classification`.
+
+Frontend:
+- `ProcedureBadge` показывает понятный бейдж типа процедуры в списке, header карточки и dashboard line.
+- `TenderOverviewTab` показывает компактное объяснение: тип, смысл и до 3 evidence-признаков.
+- В фильтрах появился человеческий `legal_method`; старые технические `source_family` и `procedure_type` остаются скрытыми из `FiltersPanel`.
+
+Проверки, уже выполненные в этой сессии:
+- `tests/test_procedure_classification_service.py`: `11 passed`.
+- Backend targeted slice: `15 passed` для классификатора, storage, query, detail, dashboard queue.
+- Frontend contract targeted slice: `5 passed`.
+- Vite production build через bundled Node прошел успешно.
+- Полный backend/frontend-contract прогон: `873 passed`.
+
+Команды финальной проверки:
+- Backend: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --basetemp pytest_tmp_procedure_full_green2`
+- Frontend: из `web/` bundled Node `node_modules\vite\bin\vite.js build`
 
 Локальный preview:
 - Обычно API `http://127.0.0.1:8000`, web `http://127.0.0.1:5175`.
-- `git push` сам по себе не обновляет Cloudflare tunnel; tunnel показывает текущий локальный target.
+- Cloudflare tunnel показывает текущий локальный target, а не GitHub. После локальных изменений нужен running API/web и refresh браузера.
 
 Безопасный следующий шаг:
-1. Если нужно коммитить ТЗ: stage только файлы ТЗ-пачки и README/memory, отдельно от экономики.
-2. Если нужно коммитить экономику: делать это в отдельной сессии/отдельным staging, не включая ТЗ-файлы.
+1. Stage текущий срез классификации процедуры и README/memory.
+2. Коммитить отдельно от будущих правок экономики/ТЗ.
+3. При необходимости перезапустить локальный API/web, чтобы новая схема и UI отобразились в dev preview.
 ```
 
 ## Historical Handoff Snapshot 2026-06-16 (stale)
@@ -603,6 +599,14 @@ $env:TELEGRAM_CHAT_ID="..."
 - URL, HTTP-код и короткий текст ошибки, если источник вернул ошибку.
 
 Если один источник падает, второй продолжает работать.
+
+## Future Bank Statement Import
+
+Финансовая отчетность уже использует внутренний код сделки `TK-{год}-{номер}` как будущий ключ сопоставления банковских операций.
+
+Планируемый импорт выписки не должен хранить банковские токены или подключать API банка в MVP. Расширение нужно делать через загрузку CSV/XLSX/экспорта Т-Бизнеса с полями: дата, сумма, направление, контрагент, ИНН, назначение платежа, номер документа, код сделки и статус сопоставления.
+
+Будущее сопоставление: сначала по `deal_code`, затем по сумме, контрагенту, ИНН, дате и назначению платежа. Нераспознанные строки должны попадать в ручную очередь сверки, а не создавать доходы или расходы автоматически.
 
 ## Проверка
 

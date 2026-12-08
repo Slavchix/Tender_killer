@@ -10,9 +10,10 @@ import { useTenderMarketStateImport } from './useTenderMarketStateImport'
 import { useTenderNotification } from './useTenderNotification'
 import { useTenderProductProfiles } from './useTenderProductProfiles'
 import { useTenderRefreshDetails } from './useTenderRefreshDetails'
+import { useTenderFinanceDeal } from './useTenderFinanceDeal'
 import { useTenderWorkflow } from './useTenderWorkflow'
 
-export function TenderDetails({ tender, onTenderRefresh, onWorkflowUpdate }) {
+export function TenderDetails({ tender, onFinanceDealOpen, onTenderRefresh, onWorkflowUpdate }) {
   const { note, setNote, saving, saveWorkflow } = useTenderWorkflow(tender, onWorkflowUpdate)
   const { notifyStatus, setNotifyStatus } = useTenderNotification(tender)
   const {
@@ -113,6 +114,11 @@ export function TenderDetails({ tender, onTenderRefresh, onWorkflowUpdate }) {
     setAnalysis,
     applyProductTenderState,
   })
+  const {
+    financeTransferStatus,
+    transferringToFinance,
+    transferToFinanceReport,
+  } = useTenderFinanceDeal(tender, onFinanceDealOpen)
 
   const productState = {
     productProfiles,
@@ -203,6 +209,9 @@ export function TenderDetails({ tender, onTenderRefresh, onWorkflowUpdate }) {
 
       <TenderDetailActions
         tender={tender}
+        financeTransferStatus={financeTransferStatus}
+        transferringToFinance={transferringToFinance}
+        onFinanceTransfer={transferToFinanceReport}
         refreshingDetails={refreshingDetails}
         onRefreshDetails={refreshDetails}
         marketImportText={marketImportText}

@@ -38,6 +38,7 @@ class TenderPipeline:
         notifier: TelegramNotifier,
         notify_mode: str = "normal",
         source_overlap_minutes: int = 0,
+        refresh_saved_active_tenders: bool = True,
     ) -> None:
         self.adapters = adapters
         self.store = store
@@ -45,6 +46,7 @@ class TenderPipeline:
         self.notifier = notifier
         self.notify_mode = notify_mode
         self.source_overlap_minutes = max(0, int(source_overlap_minutes))
+        self.refresh_saved_active_tenders = refresh_saved_active_tenders
 
     def run(self) -> PipelineStats:
         self.store.initialize()
@@ -104,7 +106,8 @@ class TenderPipeline:
                     if self.notify_mode != "preview":
                         self.store.mark_notified(tender)
                     notified += 1
-            self._refresh_saved_active_tenders(adapter, fetched_identities)
+            if self.refresh_saved_active_tenders:
+                self._refresh_saved_active_tenders(adapter, fetched_identities)
 
         return PipelineStats(
             fetched=fetched,

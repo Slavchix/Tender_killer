@@ -284,6 +284,7 @@ h1 {
 .icon-button,
 .status-pill,
 .source-chip,
+.procedure-chip,
 .primary-action,
 .primary-button,
 .source-link {
@@ -1196,6 +1197,58 @@ textarea:focus {
   border: 1px solid var(--color-success);
   font-size: 12px;
   font-weight: 800;
+}
+
+.procedure-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 8px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.procedure-chip.green {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  border-color: var(--color-success);
+}
+
+.procedure-chip.blue {
+  color: var(--color-primary);
+  background: var(--color-primary-tint);
+  border-color: var(--color-primary);
+}
+
+.procedure-chip.warning {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning);
+}
+
+.procedure-chip.purple {
+  color: var(--color-purple);
+  background: var(--color-purple-soft);
+  border-color: var(--color-purple);
+}
+
+.procedure-chip.danger {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+}
+
+.procedure-chip.unknown,
+.procedure-chip.neutral {
+  color: var(--color-text-muted);
+  background: var(--color-surface-soft);
+  border-color: var(--color-border);
 }
 
 .row-tags {

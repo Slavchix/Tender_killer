@@ -26,6 +26,16 @@ def test_initialize_schema_creates_core_tables_and_columns():
         "tender_analysis",
         "product_profiles",
         "tender_price_snapshots",
+        "finance_deals",
+        "finance_positions",
+        "finance_operations",
+        "finance_tax_settings",
+        "finance_categories",
+        "finance_recurring_templates",
+        "finance_partners",
+        "finance_partner_operations",
+        "finance_monthly_closures",
+        "finance_import_exports",
         "app_state",
     }.issubset(tables)
     assert {"classifier_code", "classifier_type"}.issubset(_columns(connection, "tender_items"))
@@ -33,6 +43,11 @@ def test_initialize_schema_creates_core_tables_and_columns():
     assert {"search_phrases_json", "evidence_json", "raw_payload_json"}.issubset(
         _columns(connection, "product_profiles")
     )
+    assert {"deal_code", "supply_date", "acceptance_date"}.issubset(_columns(connection, "finance_deals"))
+    assert {
+        "idx_tenders_customer_inn_updated",
+        "idx_tenders_customer_name_updated",
+    }.issubset(_indexes(connection, "tenders"))
 
 
 def test_schema_creates_tender_price_snapshots_table(tmp_path):
@@ -120,3 +135,7 @@ def test_initialize_schema_migrates_legacy_minimal_tables():
 
 def _columns(connection: sqlite3.Connection, table: str) -> set[str]:
     return {str(row["name"]) for row in connection.execute(f"PRAGMA table_info({table})").fetchall()}
+
+
+def _indexes(connection: sqlite3.Connection, table: str) -> set[str]:
+    return {str(row["name"]) for row in connection.execute(f"PRAGMA index_list({table})").fetchall()}

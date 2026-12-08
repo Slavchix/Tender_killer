@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
+from tender_killer.database import connect_database
 from tender_killer.documents import DocumentTextExtractor
 from tender_killer.schema import ensure_documents_table
 
@@ -188,9 +189,7 @@ def document_row_to_payload(row: sqlite3.Row) -> dict[str, Any]:
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)
 
 
 def _fetch_download_rows(connection: sqlite3.Connection, source: str, external_id: str) -> list[sqlite3.Row]:

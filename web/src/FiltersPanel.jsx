@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Filter, Search } from 'lucide-react'
 import {
   deadlineOptions,
   lawOptions,
+  procedureLegalMethodOptions,
   regionOptions,
   sourceOptions,
   statusOptions,
@@ -64,7 +65,7 @@ export function FiltersPanel({
               onChange={(event) => onUpdateFilter('source', event.target.value)}
               value={sourceSelectValue(filters.source)}
             >
-              <option value="">Москва + МО</option>
+              <option value="">Все площадки</option>
               {sourceOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -81,6 +82,21 @@ export function FiltersPanel({
             >
               {statusOptions.map((option) => (
                 <option key={option.label} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Тип процедуры
+            <select
+              name="legal_method"
+              onChange={(event) => onUpdateFilter('legal_method', event.target.value)}
+              value={filters.legal_method || ''}
+            >
+              {procedureLegalMethodOptions.map((option) => (
+                <option key={option.value || 'all-procedure-legal-methods'} value={option.value}>
                   {option.label}
                 </option>
               ))}

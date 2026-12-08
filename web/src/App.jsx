@@ -19,6 +19,7 @@ import {
 import { DashboardView } from './Dashboard'
 import { DatabaseView } from './DatabaseView'
 import { FiltersPanel } from './FiltersPanel'
+import { FinanceReportPage } from './FinanceReportPage'
 import { TenderList } from './TenderList'
 import { TenderDetails } from './TenderDetails'
 import './styles.css'
@@ -27,6 +28,7 @@ import './styles.detail.css'
 import './styles.analysis.css'
 import './styles.analysis.secondary.css'
 import './styles.economics.css'
+import './styles.finance.css'
 import {
   sourceLabels,
   workflowLabels,
@@ -35,6 +37,7 @@ import {
   deadlineOptions,
   sourceFamilyOptions,
   procedureTypeOptions,
+  procedureLegalMethodOptions,
   initialFilters,
   defaultTenderPageLimit,
   tenderPageLimitOptions,
@@ -73,6 +76,7 @@ function App() {
   const [pageLimit, setPageLimit] = useState(defaultTenderPageLimit)
   const [tenderPage, setTenderPage] = useState(initialTenderPage)
   const [theme, setTheme] = useState(initialTheme)
+  const [financeFocusDealId, setFinanceFocusDealId] = useState(null)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -254,6 +258,15 @@ function App() {
     if (nextView !== 'tenders') {
       closeTenderDetails()
     }
+    if (nextView !== 'finance') {
+      setFinanceFocusDealId(null)
+    }
+  }
+
+  function openFinanceDeal(dealId) {
+    setFinanceFocusDealId(dealId)
+    setView('finance')
+    closeTenderDetails()
   }
 
   function updateTenderWorkflow(updatedTender) {
@@ -294,6 +307,12 @@ function App() {
             economics: updatedTender.economics,
             analysis: updatedTender.analysis,
             decision: updatedTender.decision,
+            legal_method: updatedTender.legal_method,
+            platform_mechanism: updatedTender.platform_mechanism,
+            procedure_group: updatedTender.procedure_group,
+            procedure_display_label: updatedTender.procedure_display_label,
+            procedure_confidence: updatedTender.procedure_confidence,
+            procedure_classification: updatedTender.procedure_classification,
           }
         : current
     ))
@@ -314,6 +333,12 @@ function App() {
             economics: updatedTender.economics,
             analysis: updatedTender.analysis,
             decision: updatedTender.decision,
+            legal_method: updatedTender.legal_method,
+            platform_mechanism: updatedTender.platform_mechanism,
+            procedure_group: updatedTender.procedure_group,
+            procedure_display_label: updatedTender.procedure_display_label,
+            procedure_confidence: updatedTender.procedure_confidence,
+            procedure_classification: updatedTender.procedure_classification,
           }
         : item
     )))
@@ -438,6 +463,13 @@ function App() {
             <DatabaseView />
           )}
 
+          {view === 'finance' && (
+            <FinanceReportPage
+              focusDealId={financeFocusDealId}
+              onFocusConsumed={() => setFinanceFocusDealId(null)}
+            />
+          )}
+
           {view === 'tenders' && (
             <section className={selected ? 'workspace tender-detail-screen' : 'workspace tender-list-screen'}>
               {selected ? (
@@ -454,7 +486,11 @@ function App() {
                   </div>
                   <section className="tender-detail-card">
                     {details ? (
-                      <TenderDetails tender={details} onTenderRefresh={updateTenderDetails} onWorkflowUpdate={updateTenderWorkflow} />
+                      <TenderDetails tender={details}
+                        onFinanceDealOpen={openFinanceDeal}
+                        onTenderRefresh={updateTenderDetails}
+                        onWorkflowUpdate={updateTenderWorkflow}
+                      />
                     ) : error ? (
                       <div className="error-box">{error}</div>
                     ) : (
@@ -521,6 +557,7 @@ function filterSummary(filters) {
   if (filters.deadline_hours) chips.push(`Дедлайн ≤ ${optionLabel(deadlineOptions, filters.deadline_hours)}`)
   if (filters.region) chips.push(filters.region)
   if (filters.okpd2) chips.push(`ОКПД2: ${filters.okpd2}`)
+  if (filters.legal_method) chips.push(`Тип: ${optionLabel(procedureLegalMethodOptions, filters.legal_method)}`)
   if (filters.source_family) chips.push(`Тип источника: ${optionLabel(sourceFamilyOptions, filters.source_family)}`)
   if (filters.procedure_type) chips.push(`Процедура: ${optionLabel(procedureTypeOptions, filters.procedure_type)}`)
   if (filters.customer_inn) chips.push(`ИНН: ${filters.customer_inn}`)

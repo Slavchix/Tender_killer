@@ -72,6 +72,9 @@ def test_refresh_tender_detail_payload_saves_detail_and_rebuilds_profiles(tmp_pa
     detail = get_tender_payload(store.database_path, "mosreg_market", "3668200")
     assert detail["product_profile_summary"]["total"] == 1
     assert detail["product_profiles"][0]["product_name"] == "Office paper"
+    assert detail["legal_method"] == "small_purchase"
+    assert detail["procedure_group"] == "small_purchase"
+    assert detail["procedure_classification"]["display_label"] == "Малая закупка МО"
 
 
 def test_refresh_tender_detail_payload_preserves_saved_product_economics(tmp_path):
@@ -285,7 +288,16 @@ def test_get_tender_payload_includes_eis_reference_and_customer_risk_profile(tmp
 
     assert detail["eis_reference"]["identifiers"]["purchase_number"] == "0373200000126000012"
     assert detail["eis_reference"]["identifiers"]["customer_inn"] == "5047152960"
+    assert detail["customer_purchase_plans"]["status"] == "ready"
+    assert detail["customer_purchase_plans"]["identity"]["customer_inn"] == "5047152960"
+    assert detail["customer_purchase_plans"]["network_fetch_enabled"] is False
+    assert detail["customer_purchase_plans"]["links"][0]["id"].startswith("eis_customer_plans_")
+    assert "searchString=5047152960" in detail["customer_purchase_plans"]["links"][0]["url"]
     assert detail["customer_risk_profile"]["status"] == "ready"
+    assert detail["customer_history"]["status"] == "ready"
+    assert detail["customer_history"]["identity"]["basis"] == "customer_inn"
+    assert detail["customer_history"]["total"] == 2
+    assert detail["customer_history"]["recent"][0]["title"] == "Old frames"
     assert detail["customer_risk_profile"]["history"]["total"] == 2
     assert detail["customer_risk_profile"]["history"]["market_state_counts"]["no_participants"] == 2
     assert "repeated_no_participants" in {

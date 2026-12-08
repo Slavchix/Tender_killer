@@ -49,6 +49,26 @@ class ProductProfilePriceCandidateReviewPath:
     action: str
 
 
+@dataclass(frozen=True)
+class FinanceDealPath:
+    deal_id: int
+
+
+@dataclass(frozen=True)
+class FinanceOperationPath:
+    operation_id: int
+
+
+@dataclass(frozen=True)
+class FinancePartnerPath:
+    partner_id: int
+
+
+@dataclass(frozen=True)
+class FinanceTaxSettingsPath:
+    year: int
+
+
 def parse_tender_path(path: str, suffix: str = "") -> TenderPath | None:
     parts = path.split("/")
     suffix_parts = [part for part in suffix.split("/") if part]
@@ -62,6 +82,70 @@ def parse_tender_path(path: str, suffix: str = "") -> TenderPath | None:
     if not parts[3] or not parts[4]:
         return None
     return TenderPath(source=unquote(parts[3]), external_id=unquote(parts[4]))
+
+
+def parse_finance_deal_path(path: str, suffix: str = "") -> FinanceDealPath | None:
+    parts = path.split("/")
+    suffix_parts = [part for part in suffix.split("/") if part]
+    expected_length = 5 + len(suffix_parts)
+    if len(parts) != expected_length:
+        return None
+    if parts[:4] != ["", "api", "finance", "deals"]:
+        return None
+    if suffix_parts and parts[5:] != suffix_parts:
+        return None
+    try:
+        deal_id = int(parts[4])
+    except ValueError:
+        return None
+    if deal_id <= 0:
+        return None
+    return FinanceDealPath(deal_id=deal_id)
+
+
+def parse_finance_operation_path(path: str) -> FinanceOperationPath | None:
+    parts = path.split("/")
+    if len(parts) != 5 or parts[:4] != ["", "api", "finance", "operations"]:
+        return None
+    try:
+        operation_id = int(parts[4])
+    except ValueError:
+        return None
+    if operation_id <= 0:
+        return None
+    return FinanceOperationPath(operation_id=operation_id)
+
+
+def parse_finance_partner_path(path: str, suffix: str = "") -> FinancePartnerPath | None:
+    parts = path.split("/")
+    suffix_parts = [part for part in suffix.split("/") if part]
+    expected_length = 5 + len(suffix_parts)
+    if len(parts) != expected_length:
+        return None
+    if parts[:4] != ["", "api", "finance", "partners"]:
+        return None
+    if suffix_parts and parts[5:] != suffix_parts:
+        return None
+    try:
+        partner_id = int(parts[4])
+    except ValueError:
+        return None
+    if partner_id <= 0:
+        return None
+    return FinancePartnerPath(partner_id=partner_id)
+
+
+def parse_finance_tax_settings_path(path: str) -> FinanceTaxSettingsPath | None:
+    parts = path.split("/")
+    if len(parts) != 5 or parts[:4] != ["", "api", "finance", "tax-settings"]:
+        return None
+    try:
+        year = int(parts[4])
+    except ValueError:
+        return None
+    if year < 2000 or year > 2100:
+        return None
+    return FinanceTaxSettingsPath(year=year)
 
 
 def parse_product_profile_economics_path(path: str) -> ProductProfileEconomicsPath | None:

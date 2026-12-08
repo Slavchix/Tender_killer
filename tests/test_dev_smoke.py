@@ -30,7 +30,7 @@ def test_check_dev_site_verifies_api_frontend_proxy_and_ui_text():
         if url == "http://127.0.0.1:8000/api/health":
             return 200, (
                 '{"ok": true, "capabilities": '
-                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
+                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_memory_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
             )
         if url == "http://127.0.0.1:8000/api/sources/status":
             return 200, '{"sources": []}'
@@ -41,7 +41,7 @@ def test_check_dev_site_verifies_api_frontend_proxy_and_ui_text():
         if url == "http://127.0.0.1:5175/api/health":
             return 200, (
                 '{"ok": true, "capabilities": '
-                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
+                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_memory_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
             )
         if url == "http://127.0.0.1:5175/api/sources/status":
             return 200, '{"sources": []}'
@@ -78,7 +78,7 @@ def test_check_dev_site_accepts_blocked_supplier_catalog_diagnostics():
         if url.endswith("/api/health"):
             return 200, (
                 '{"ok": true, "capabilities": '
-                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
+                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_memory_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
             )
         if url.endswith("/api/sources/status"):
             return 200, '{"sources": []}'
@@ -173,7 +173,7 @@ def test_check_dev_site_reports_missing_page_size_label():
         if url.endswith("/api/health"):
             return 200, (
                 '{"ok": true, "capabilities": '
-                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
+                '["supplier_search_prepare", "supplier_catalog_presets", "supplier_catalog_health", "supplier_discovery_url", "web_auto_search", "market_state_import", "dashboard_queues", "price_candidate_auto_stage", "price_memory_stage", "price_auto_apply", "price_discovery_run", "price_discovery_jobs"]}'
             )
         if url.endswith("/api/sources/status"):
             return 200, '{"sources": []}'

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Bell, CheckCircle2, ChevronDown, Clock, FileText, Layers, RefreshCcw, ShieldAlert, WalletCards } from 'lucide-react'
 import { sourceLabels } from './constants'
 import { formatDate, formatDateTime, formatMoney, hasParticipantBid, nmcPriceValue, participantBidValue, tenderDecisionLabel } from './formatters'
+import { procedureBadgeLabel } from './procedureDisplay'
 
 const SUPPLIER_CATALOG_DASHBOARD_FALLBACKS = [
   { preset_id: 'officemag_office_supplies', label: 'OfficeMag', provider: 'officemag' },
@@ -454,7 +455,7 @@ function DashboardWorkInProgressPanel({ tenders, onOpenTender }) {
 }
 
 function dashboardTenderLine(tender) {
-  return `${sourceLabels[tender.source] || tender.source} · НМЦК ${nmcPriceValue(tender)} · ставка ${participantBidValue(tender.market_state)} · ${tenderDecisionLabel(tender)} · ${formatDate(tender.deadline_at)}`
+  return `${sourceLabels[tender.source] || tender.source} · ${procedureBadgeLabel(tender)} · НМЦК ${nmcPriceValue(tender)} · ставка ${participantBidValue(tender.market_state)} · ${tenderDecisionLabel(tender)} · ${formatDate(tender.deadline_at)}`
 }
 
 function SourceStatusPanel({ sources, error, onRefresh }) {

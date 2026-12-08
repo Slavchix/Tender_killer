@@ -8,9 +8,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
+from tender_killer.database import enable_wal_mode
 from tender_killer.models import ProductProfile, Tender, TenderDocument
 from tender_killer.market_state import extract_market_state
 from tender_killer.normalization import parse_datetime
+from tender_killer.procedure_classification_service import classify_procurement_procedure
 from tender_killer.schema import initialize_schema
 from tender_killer.tender_metadata import normalize_customer_inn
 from tender_killer.tender_metadata import normalize_law
@@ -33,6 +36,7 @@ class TenderStore:
     def initialize(self) -> None:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
+            enable_wal_mode(connection, self.database_path)
             initialize_schema(connection)
 
     def upsert_tender(self, tender: Tender) -> SaveResult:
@@ -50,13 +54,19 @@ class TenderStore:
                 INSERT INTO tenders (
                     source, external_id, url, title, customer, region, price, currency,
                     status, status_normalized, published_at, deadline_at, delivery_place,
-                    law, region_code, source_family, procedure_type, customer_inn, category, okpd2,
+                    law, region_code, source_family, procedure_type, legal_method,
+                    platform_mechanism, procedure_group, procedure_display_label,
+                    procedure_confidence, procedure_classification_json,
+                    customer_inn, category, okpd2,
                     documents_json, raw_payload_json
                 )
                 VALUES (
                     :source, :external_id, :url, :title, :customer, :region, :price, :currency,
                     :status, :status_normalized, :published_at, :deadline_at, :delivery_place,
-                    :law, :region_code, :source_family, :procedure_type, :customer_inn, :category, :okpd2,
+                    :law, :region_code, :source_family, :procedure_type, :legal_method,
+                    :platform_mechanism, :procedure_group, :procedure_display_label,
+                    :procedure_confidence, :procedure_classification_json,
+                    :customer_inn, :category, :okpd2,
                     :documents_json, :raw_payload_json
                 )
                 ON CONFLICT(source, external_id) DO UPDATE SET
@@ -75,6 +85,12 @@ class TenderStore:
                     region_code = excluded.region_code,
                     source_family = excluded.source_family,
                     procedure_type = excluded.procedure_type,
+                    legal_method = excluded.legal_method,
+                    platform_mechanism = excluded.platform_mechanism,
+                    procedure_group = excluded.procedure_group,
+                    procedure_display_label = excluded.procedure_display_label,
+                    procedure_confidence = excluded.procedure_confidence,
+                    procedure_classification_json = excluded.procedure_classification_json,
                     customer_inn = excluded.customer_inn,
                     category = excluded.category,
                     okpd2 = excluded.okpd2,
@@ -605,9 +621,7 @@ class TenderStore:
         return _deserialize_price_book_entry(row)
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database_path)
-        connection.row_factory = sqlite3.Row
-        return connection
+        return connect_database(self.database_path)
 
     def _record_price_snapshot(
         self,
@@ -648,6 +662,24 @@ class TenderStore:
         )
 
     def _serialize(self, tender: Tender) -> dict[str, Any]:
+        law = normalize_law(tender.raw_payload)
+        source_family = normalize_source_family(tender.source)
+        procedure_type = normalize_procedure_type(tender.source, tender.raw_payload)
+        procedure_classification = classify_procurement_procedure(
+            {
+                "source": tender.source,
+                "source_family": source_family,
+                "external_id": tender.external_id,
+                "url": tender.url,
+                "title": tender.title,
+                "status": tender.status,
+                "law": law,
+                "procedure_type": procedure_type,
+                "price": tender.price,
+                "raw_payload": tender.raw_payload,
+            },
+            _document_payloads_for_classification(tender),
+        )
         return {
             "source": tender.source,
             "external_id": tender.external_id,
@@ -662,10 +694,16 @@ class TenderStore:
             "published_at": tender.published_at.isoformat() if tender.published_at else None,
             "deadline_at": tender.deadline_at.isoformat() if tender.deadline_at else None,
             "delivery_place": tender.delivery_place,
-            "law": normalize_law(tender.raw_payload),
+            "law": law,
             "region_code": normalize_region_code(tender.region, tender.source),
-            "source_family": normalize_source_family(tender.source),
-            "procedure_type": normalize_procedure_type(tender.source, tender.raw_payload),
+            "source_family": source_family,
+            "procedure_type": procedure_type,
+            "legal_method": procedure_classification.get("legal_method"),
+            "platform_mechanism": procedure_classification.get("platform_mechanism"),
+            "procedure_group": procedure_classification.get("procedure_group"),
+            "procedure_display_label": procedure_classification.get("display_label"),
+            "procedure_confidence": procedure_classification.get("confidence"),
+            "procedure_classification_json": json.dumps(procedure_classification, ensure_ascii=False),
             "customer_inn": normalize_customer_inn(tender.raw_payload),
             "category": tender.category,
             "okpd2": tender.okpd2,
@@ -773,6 +811,13 @@ def _document_records_for_tender(tender: Tender) -> list[TenderDocument]:
     if tender.document_records:
         return tender.document_records
     return [TenderDocument(url=url) for url in tender.documents]
+
+
+def _document_payloads_for_classification(tender: Tender) -> list[dict[str, Any]]:
+    payloads: list[dict[str, Any]] = []
+    for document in _document_records_for_tender(tender):
+        payloads.append(asdict(document) if is_dataclass(document) else dict(document))
+    return payloads
 
 
 def _deserialize_source_checkpoint(row: sqlite3.Row) -> dict[str, Any]:

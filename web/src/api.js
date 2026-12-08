@@ -1,3 +1,21 @@
+const NETWORK_ERROR_MESSAGES = new Set([
+  'Failed to fetch',
+  'Load failed',
+  'NetworkError when attempting to fetch resource.',
+  'Network request failed',
+])
+
+function apiUnavailableMessage(errorMessage) {
+  if (errorMessage === 'API не отвечает') {
+    return 'API не отвечает. Проверь, что dev-сервер запущен, и обнови страницу.'
+  }
+  return `${errorMessage}. API сейчас недоступен.`
+}
+
+function isNetworkFetchError(error) {
+  return error instanceof TypeError && NETWORK_ERROR_MESSAGES.has(error.message)
+}
+
 function apiJson(path, { method = 'GET', body, errorMessage = 'API не отвечает', signal } = {}) {
   const options = { method }
   if (signal) {
@@ -19,6 +37,9 @@ function apiJson(path, { method = 'GET', body, errorMessage = 'API не отве
     .catch((error) => {
       if (error.name === 'AbortError') {
         throw new Error(errorMessage)
+      }
+      if (isNetworkFetchError(error)) {
+        throw new Error(apiUnavailableMessage(errorMessage))
       }
       throw error
     })
@@ -46,6 +67,129 @@ export function fetchDashboardQueues(params = new URLSearchParams()) {
   return apiJson(`/api/dashboard/queues?${params.toString()}`, {
     errorMessage: 'Не удалось загрузить очереди решений',
   })
+}
+
+export function fetchFinanceSummary(params = new URLSearchParams()) {
+  return apiJson(`/api/finance/summary?${params.toString()}`, {
+    errorMessage: 'Не удалось загрузить финансовую сводку',
+  })
+}
+
+export function fetchFinanceDeals(params = new URLSearchParams()) {
+  return apiJson(`/api/finance/deals?${params.toString()}`, {
+    errorMessage: 'Не удалось загрузить финансовые сделки',
+  })
+}
+
+export function fetchFinanceDeal(dealId) {
+  return apiJson(`/api/finance/deals/${encodeURIComponent(dealId)}`, {
+    errorMessage: 'Не удалось открыть финансовую сделку',
+  })
+}
+
+export function fetchFinanceOperations(params = new URLSearchParams()) {
+  return apiJson(`/api/finance/operations?${params.toString()}`, {
+    errorMessage: 'Не удалось загрузить финансовые операции',
+  })
+}
+
+export function fetchFinancePartners() {
+  return apiJson('/api/finance/partners', {
+    errorMessage: 'Не удалось загрузить партнеров',
+  })
+}
+
+export function fetchFinanceTaxSettings(year) {
+  const suffix = year ? `/${encodeURIComponent(year)}` : ''
+  return apiJson(`/api/finance/tax-settings${suffix}`, {
+    errorMessage: 'Не удалось загрузить налоговые настройки',
+  })
+}
+
+export function createFinanceDealFromTender(tender) {
+  return apiJson(`${tenderPath(tender)}/finance/create`, {
+    method: 'POST',
+    errorMessage: 'Не удалось перенести закупку в финансовую отчетность',
+  })
+}
+
+export function refreshFinanceDealSnapshot(dealId) {
+  return apiJson(`/api/finance/deals/${encodeURIComponent(dealId)}/snapshot/refresh`, {
+    method: 'POST',
+    errorMessage: 'Не удалось обновить снимок экономики',
+  })
+}
+
+export function updateFinanceDeal(dealId, payload) {
+  return apiJson(`/api/finance/deals/${encodeURIComponent(dealId)}`, {
+    method: 'PATCH',
+    body: payload,
+    errorMessage: 'Не удалось сохранить финансовую сделку',
+  })
+}
+
+export function addFinanceOperation(dealId, payload) {
+  return apiJson(`/api/finance/deals/${encodeURIComponent(dealId)}/operations`, {
+    method: 'POST',
+    body: payload,
+    errorMessage: 'Не удалось добавить финансовую операцию',
+  })
+}
+
+export function addGeneralFinanceOperation(payload) {
+  return apiJson('/api/finance/operations/general', {
+    method: 'POST',
+    body: payload,
+    errorMessage: 'Не удалось добавить общий расход',
+  })
+}
+
+export function createFinancePartner(payload) {
+  return apiJson('/api/finance/partners', {
+    method: 'POST',
+    body: payload,
+    errorMessage: 'Не удалось добавить партнера',
+  })
+}
+
+export function addFinancePartnerOperation(partnerId, payload) {
+  return apiJson(`/api/finance/partners/${encodeURIComponent(partnerId)}/operations`, {
+    method: 'POST',
+    body: payload,
+    errorMessage: 'Не удалось добавить операцию партнера',
+  })
+}
+
+export function updateFinanceTaxSettings(year, payload) {
+  return apiJson(`/api/finance/tax-settings/${encodeURIComponent(year)}`, {
+    method: 'PUT',
+    body: payload,
+    errorMessage: 'Не удалось сохранить налоговые настройки',
+  })
+}
+
+export function updateFinanceOperation(operationId, payload) {
+  return apiJson(`/api/finance/operations/${encodeURIComponent(operationId)}`, {
+    method: 'PATCH',
+    body: payload,
+    errorMessage: 'Не удалось обновить финансовую операцию',
+  })
+}
+
+export function deleteFinanceOperation(operationId) {
+  return apiJson(`/api/finance/operations/${encodeURIComponent(operationId)}`, {
+    method: 'DELETE',
+    errorMessage: 'Не удалось удалить финансовую операцию',
+  })
+}
+
+export function financeTemplateUrl() {
+  return '/api/finance/template.xlsx'
+}
+
+export function financeExportUrl(params = new URLSearchParams()) {
+  const suffix = params.toString()
+  return `/api/finance/export.xlsx${suffix ? `?${suffix}` : ''}`
 }
 
 export function fetchSourceStatus() {

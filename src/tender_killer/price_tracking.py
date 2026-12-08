@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.schema import ensure_price_snapshots_table
 
 
@@ -13,8 +13,7 @@ def latest_price_change(
     external_id: str,
     price_kind: str = "nmc",
 ) -> dict[str, Any] | None:
-    with sqlite3.connect(database_path) as connection:
-        connection.row_factory = sqlite3.Row
+    with connect_database(database_path) as connection:
         ensure_price_snapshots_table(connection)
         rows = connection.execute(
             """

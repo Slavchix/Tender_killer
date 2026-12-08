@@ -60,6 +60,8 @@ def test_dashboard_queue_service_builds_decision_owned_work_queues(tmp_path):
     assert queues["documents_review"]["count"] == 1
     assert queues["missing_prices"]["items"][0]["external_id"] == "queue-1"
     assert queues["missing_prices"]["items"][0]["decision"]["status"] == "missing_prices"
+    assert queues["missing_prices"]["items"][0]["legal_method"] == "small_purchase"
+    assert queues["missing_prices"]["items"][0]["procedure_classification"]["procedure_group"] == "small_purchase"
 
 
 def test_dashboard_queue_service_counts_only_positive_current_offer():

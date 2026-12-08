@@ -1,8 +1,8 @@
-import { Building2, Database, FileText } from 'lucide-react'
+import { Building2, Database, FileSpreadsheet, FileText } from 'lucide-react'
 
 export const sourceLabels = {
-  moscow_supplier_portal: 'Москва',
-  mosreg_market: 'МО',
+  moscow_supplier_portal: 'Портал поставщиков: Москва',
+  mosreg_market: 'Маркет МО',
 }
 
 export const workflowLabels = {
@@ -12,23 +12,32 @@ export const workflowLabels = {
   in_progress: 'В работу',
   skipped: 'Пропустить',
   archive: 'Архив',
+  won: 'Выиграли',
+  contract_signed: 'Контракт',
+  contracting: 'Оформление',
+  accepted: 'Принято',
+  supplied: 'Поставлено',
+  waiting_payment: 'Ждем оплату',
+  paid: 'Оплачено',
 }
 
 export const viewLabels = {
   dashboard: 'Дашборд',
   tenders: 'Закупки',
+  finance: 'Финансовая отчетность',
   database: 'SQLite',
 }
 
 export const navItems = [
   { id: 'dashboard', label: viewLabels.dashboard, caption: 'Сводка', icon: Building2 },
   { id: 'tenders', label: viewLabels.tenders, caption: 'Работа', icon: FileText },
+  { id: 'finance', label: viewLabels.finance, caption: 'Деньги', icon: FileSpreadsheet },
   { id: 'database', label: viewLabels.database, caption: 'Данные', icon: Database },
 ]
 
 export const sourceOptions = [
-  { value: 'moscow_supplier_portal', label: 'Москва' },
-  { value: 'mosreg_market', label: 'МО' },
+  { value: 'moscow_supplier_portal', label: 'Портал поставщиков: Москва' },
+  { value: 'mosreg_market', label: 'Маркет МО' },
 ]
 
 export const lawOptions = [
@@ -144,8 +153,8 @@ export const regionOptions = [
 
 export const sourceFamilyOptions = [
   { value: '', label: 'Все' },
-  { value: 'moscow', label: 'Москва' },
-  { value: 'mosreg', label: 'МО' },
+  { value: 'moscow', label: 'Портал поставщиков' },
+  { value: 'mosreg', label: 'Маркет МО' },
 ]
 
 export const procedureTypeOptions = [
@@ -157,6 +166,17 @@ export const procedureTypeOptions = [
   { value: 'tender', label: 'Тендер' },
 ]
 
+export const procedureLegalMethodOptions = [
+  { value: '', label: 'Все типы' },
+  { value: 'small_purchase', label: 'Малые закупки' },
+  { value: 'sole_supplier_44fz', label: 'Единственный поставщик' },
+  { value: 'auction_44fz', label: 'Аукционы 44-ФЗ' },
+  { value: 'contest_44fz', label: 'Конкурсы 44-ФЗ' },
+  { value: 'request_for_quotations_44fz', label: 'Запрос котировок 44-ФЗ' },
+  { value: 'commercial_or_223fz', label: '223-ФЗ / коммерческие' },
+  { value: 'unknown', label: 'Не определено' },
+]
+
 export const initialFilters = {
   q: '',
   source: '',
@@ -165,6 +185,7 @@ export const initialFilters = {
   status: 'active',
   source_family: '',
   procedure_type: '',
+  legal_method: '',
   customer_inn: '',
   workflow_status: '',
   okpd2: '',

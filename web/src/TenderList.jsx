@@ -9,6 +9,7 @@ import {
   tenderDecisionStatus,
 } from './formatters'
 import { PaginationBar } from './PaginationBar'
+import { ProcedureBadge } from './ProcedureBadge'
 
 export function TenderList({
   error,
@@ -87,6 +88,7 @@ function TenderListItem({ isSelected, onTenderSelect, tender }) {
       <div className="row-main">
         <span className="row-tags">
           <span className="source-chip">{sourceLabels[tender.source] || tender.source}</span>
+          <ProcedureBadge tender={tender} />
           <span className={`workflow-chip ${tender.workflow_status || 'new'}`}>
             {workflowLabels[tender.workflow_status] || 'Новая'}
           </span>

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.market_state import extract_market_state
 from tender_killer.normalization import parse_datetime
 from tender_killer.normalization import parse_float
@@ -252,6 +253,4 @@ def _int_value(value: Any) -> int | None:
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)

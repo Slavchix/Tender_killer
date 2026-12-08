@@ -19,8 +19,8 @@ SOURCE_ALIASES = {
 }
 
 SOURCE_LABELS = {
-    "moscow": "Москва: zakupki.mos.ru",
-    "mosreg": "МО: market.mosreg.ru",
+    "moscow": "Портал поставщиков: Москва",
+    "mosreg": "Маркет МО",
 }
 
 

@@ -22,6 +22,7 @@ from tender_killer.analysis_passport_service import build_analysis_tz_passport
 from tender_killer.analysis_prompt_context_service import build_analysis_prompt_context
 from tender_killer.analysis_source_service import attach_document_sources
 from tender_killer.analysis_text_index_service import build_analysis_text_index
+from tender_killer.database import connect_database
 from tender_killer.schema import ensure_analysis_table
 from tender_killer.schema import ensure_analysis_history_table
 from tender_killer.schema import ensure_documents_table
@@ -171,6 +172,4 @@ def _apply_document_coverage_gate(result, coverage: dict[str, Any]) -> None:
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)

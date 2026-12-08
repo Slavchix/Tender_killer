@@ -4,8 +4,10 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.schema import ensure_analysis_table
 from tender_killer.schema import ensure_documents_table
+from tender_killer.schema import ensure_finance_tables
 from tender_killer.schema import ensure_items_table
 from tender_killer.schema import ensure_source_runs_table
 from tender_killer.schema import ensure_workflow_table
@@ -19,6 +21,16 @@ DATABASE_VIEW_TABLES = (
     "tender_analysis",
     "tender_workflow",
     "product_profiles",
+    "finance_deals",
+    "finance_positions",
+    "finance_operations",
+    "finance_tax_settings",
+    "finance_categories",
+    "finance_recurring_templates",
+    "finance_partners",
+    "finance_partner_operations",
+    "finance_monthly_closures",
+    "finance_import_exports",
     "source_runs",
 )
 
@@ -67,13 +79,12 @@ def _ensure_database_view_tables(connection: sqlite3.Connection) -> None:
     ensure_items_table(connection)
     ensure_documents_table(connection)
     ensure_analysis_table(connection)
+    ensure_finance_tables(connection)
     ensure_source_runs_table(connection)
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)
 
 
 def _table_columns(connection: sqlite3.Connection, table: str) -> list[str]:

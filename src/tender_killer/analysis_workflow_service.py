@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.schema import ensure_analysis_table
 
 
@@ -188,9 +189,7 @@ def _journal(raw: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)
 
 
 def _json_object(value: str | None) -> dict[str, Any]:

@@ -31,6 +31,18 @@ def test_store_deduplicates_by_source_and_external_id(tmp_path):
     assert store.count_tenders() == 1
 
 
+def test_store_configures_sqlite_for_concurrent_local_access(tmp_path):
+    store = TenderStore(tmp_path / "tenders.sqlite")
+    store.initialize()
+
+    with store._connect() as connection:
+        busy_timeout = connection.execute("PRAGMA busy_timeout").fetchone()[0]
+        journal_mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+
+    assert busy_timeout >= 30000
+    assert str(journal_mode).casefold() == "wal"
+
+
 def test_store_persists_normalized_tender_filter_fields(tmp_path):
     store = TenderStore(tmp_path / "tenders.sqlite")
     store.initialize()
@@ -55,21 +67,32 @@ def test_store_persists_normalized_tender_filter_fields(tmp_path):
         connection.row_factory = sqlite3.Row
         row = connection.execute(
             """
-            SELECT law, status_normalized, region_code, source_family, procedure_type, customer_inn
+            SELECT law, status_normalized, region_code, source_family, procedure_type,
+                   legal_method, platform_mechanism, procedure_group, procedure_display_label,
+                   procedure_confidence, procedure_classification_json, customer_inn
             FROM tenders
             WHERE source = ? AND external_id = ?
             """,
             tender.identity,
         ).fetchone()
 
-    assert dict(row) == {
+    stored = dict(row)
+    procedure_classification = json.loads(stored.pop("procedure_classification_json"))
+    assert stored == {
         "law": "44-\u0424\u0417",
         "status_normalized": "active",
         "region_code": "50",
         "source_family": "mosreg",
         "procedure_type": "electronic_shop",
+        "legal_method": "small_purchase",
+        "platform_mechanism": "mini_auction",
+        "procedure_group": "small_purchase",
+        "procedure_display_label": "Малая закупка МО",
+        "procedure_confidence": 0.72,
         "customer_inn": "5047152960",
     }
+    assert procedure_classification["legal_method"] == "small_purchase"
+    assert procedure_classification["display_label"] == "Малая закупка МО"
 
 
 def test_store_tracks_notification_state(tmp_path):

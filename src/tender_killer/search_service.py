@@ -15,9 +15,18 @@ from tender_killer.telegram import TelegramNotifier
 from tender_killer.tender_query_service import build_search_collection
 
 
-def run_search_payload(settings: Settings, runner=None, filters_payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def run_search_payload(
+    settings: Settings,
+    runner=None,
+    filters_payload: dict[str, Any] | None = None,
+    refresh_saved_active_tenders: bool = False,
+) -> dict[str, Any]:
     collection = build_search_collection(filters_payload) if filters_payload else None
-    stats = runner(settings, collection) if runner else _run_search_from_settings(settings, collection)
+    stats = (
+        runner(settings, collection)
+        if runner
+        else _run_search_from_settings(settings, collection, refresh_saved_active_tenders=refresh_saved_active_tenders)
+    )
     return {
         "ok": True,
         "notifications_enabled": bool(settings.telegram_bot_token and settings.telegram_chat_id),
@@ -25,7 +34,11 @@ def run_search_payload(settings: Settings, runner=None, filters_payload: dict[st
     }
 
 
-def _run_search_from_settings(settings: Settings, collection: FilterProfileCollection | None = None) -> PipelineStats:
+def _run_search_from_settings(
+    settings: Settings,
+    collection: FilterProfileCollection | None = None,
+    refresh_saved_active_tenders: bool = False,
+) -> PipelineStats:
     if collection is None:
         filter_path = settings.filter_profile_path or Path("filters.json")
         filter_store = FilterProfileStore(filter_path)
@@ -37,6 +50,7 @@ def _run_search_from_settings(settings: Settings, collection: FilterProfileColle
         notifier=TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id, dry_run=settings.dry_run),
         notify_mode="new_only",
         source_overlap_minutes=settings.source_incremental_overlap_minutes,
+        refresh_saved_active_tenders=refresh_saved_active_tenders,
     )
     return pipeline.run()
 

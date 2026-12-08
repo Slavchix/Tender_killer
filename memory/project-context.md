@@ -1385,3 +1385,62 @@ Date: 2026-06-24.
   - API test coverage indicates `GET /api/price-memory` and `POST /api/price-memory/{id}/archive` routes are expected.
   - Economics UI shows price-passport step chips plus labels `Память цен`, `Правило`, `НДС по правилу`, and `доставка по правилу`.
 - Keep this economics work separate from ТЗ commits. If the next turn asks for a ТЗ commit, do not stage these economics files.
+
+## Procurement procedure classification checkpoint
+
+Date: 2026-07-24.
+
+- Worktree/branch: `C:\Users\zinin.v.a\Documents\tender_killer`, branch `codex/moscow-mo-parser`.
+- Current slice adds procedure classification only. It intentionally does not change supplier price parsers, economics price discovery, automatic price acceptance, or submission behavior.
+- New backend file: `src/tender_killer/procedure_classification_service.py`.
+- Public function: `classify_procurement_procedure(tender: dict, documents: list[dict] | None = None) -> dict`.
+- Stable result fields:
+  - `version`
+  - `legal_method`
+  - `platform_mechanism`
+  - `procedure_group`
+  - `is_small_purchase`
+  - `is_formal_44fz_auction`
+  - `is_sole_supplier_like`
+  - `law_basis`
+  - `basis_article`
+  - `raw_method`
+  - `raw_procedure_type`
+  - `display_label`
+  - `short_label`
+  - `tone`
+  - `confidence`
+  - `evidence`
+  - `warnings`
+- Legal-method values now covered: `small_purchase`, `sole_supplier_44fz`, `auction_44fz`, `contest_44fz`, `request_for_quotations_44fz`, `commercial_or_223fz`, `unknown`.
+- Platform-mechanism values now covered: `mini_auction`, `electronic_auction`, `offer_selection`, `catalog_purchase`, `direct_offer`, `quote_request`, `unknown`.
+- Procedure-group values now covered: `small_purchase`, `competitive_44fz`, `sole_supplier`, `commercial_or_223fz`, `unknown`.
+- Key rule: `Котировочная сессия` on `zakupki.mos.ru` / Moscow Supplier Portal is a small-purchase mini-auction, not `request_for_quotations_44fz`.
+- Formal `Запрос котировок в электронной форме` is classified separately as `request_for_quotations_44fz` / `quote_request`.
+- `Электронный аукцион` and `аукцион в электронной форме` become `auction_44fz` / `electronic_auction` / `competitive_44fz`.
+- `Открытый конкурс` and `конкурс в электронной форме` become `contest_44fz`.
+- `Закупка у единственного поставщика` and article 93 signals mark `is_sole_supplier_like = true`; article variants are preserved in `basis_article`.
+- `price <= 600000` is only weak evidence (`price_small_weak_signal`) and never classifies a tender by itself.
+- Storage/schema changes:
+  - `tenders` grows `legal_method`, `platform_mechanism`, `procedure_group`, `procedure_display_label`, `procedure_confidence`, `procedure_classification_json`.
+  - `ensure_tender_normalized_columns(...)` migrates old SQLite databases with `ALTER TABLE` only when columns are missing.
+  - Existing `procedure_type` remains as legacy technical metadata.
+- API/service changes:
+  - `TenderStore._serialize(...)` classifies every upserted tender.
+  - `list_tenders_payload(...)`, `get_tender_payload(...)`, and dashboard queues include `procedure_classification`.
+  - List filters accept `legal_method`, `platform_mechanism`, and `procedure_group`; frontend exposes only `legal_method`.
+- Frontend changes:
+  - New `web/src/procedureDisplay.js` centralizes labels, short labels, tone, tooltip text, and evidence display.
+  - New `web/src/ProcedureBadge.jsx` renders the compact procedure chip.
+  - Tender list and detail header show `ProcedureBadge`.
+  - Tender overview passport shows `ProcedureClassificationPanel` with meaning and up to three evidence facts.
+  - Dashboard tender lines include the procedure label.
+  - `FiltersPanel` exposes `Тип процедуры` via `procedureLegalMethodOptions`; `source_family` and legacy `procedure_type` stay hidden.
+- Targeted verification already run:
+  - `tests/test_procedure_classification_service.py`: `11 passed`.
+  - Backend related slice: `15 passed` for classifier/storage/query/detail/dashboard queue.
+  - Frontend contract slice: `5 passed`.
+  - Vite production build through bundled Node passed after running outside sandbox because esbuild needed child-process spawn permissions.
+- Full verification completed:
+  - `873 passed` for `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --basetemp pytest_tmp_procedure_full_green2`.
+  - From `web/`, bundled Node `node_modules\vite\bin\vite.js build` completed successfully.

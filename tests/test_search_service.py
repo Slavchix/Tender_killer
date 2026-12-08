@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from tender_killer import search_service
 from tender_killer.pipeline import PipelineStats
 from tender_killer.search_service import run_search_payload
 
@@ -46,3 +47,29 @@ def test_run_search_payload_passes_site_filter_collection_to_runner():
     assert captured["settings"].telegram_bot_token == "token"
     assert captured["profile"].sources == ("moscow",)
     assert captured["profile"].keywords == ("paper",)
+
+
+def test_run_search_payload_disables_saved_active_refresh_by_default(monkeypatch):
+    class FakeSettings:
+        telegram_bot_token = ""
+        telegram_chat_id = ""
+        database_path = "unused.sqlite"
+        dry_run = True
+        source_incremental_overlap_minutes = 60
+
+    captured = {}
+
+    class FakePipeline:
+        def __init__(self, **kwargs):
+            captured["refresh_saved_active_tenders"] = kwargs["refresh_saved_active_tenders"]
+
+        def run(self):
+            return PipelineStats()
+
+    monkeypatch.setattr(search_service, "TenderPipeline", FakePipeline)
+    monkeypatch.setattr(search_service, "build_adapters_for_collection", lambda collection, settings: [])
+
+    payload = search_service.run_search_payload(FakeSettings(), filters_payload={"filters": {"source": "moscow"}})
+
+    assert payload["ok"] is True
+    assert captured["refresh_saved_active_tenders"] is False

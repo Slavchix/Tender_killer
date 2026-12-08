@@ -47,7 +47,7 @@ def test_build_tender_message_is_compact_and_uses_action_labels():
 
     assert len(message.splitlines()) <= 9
     assert "Новая закупка" in message
-    assert "Источник: Москва: zakupki.mos.ru" in message
+    assert "Источник: Портал поставщиков: Москва" in message
     assert "44-ФЗ" in message
     assert "Документы" not in message
     assert "ИИ" not in message

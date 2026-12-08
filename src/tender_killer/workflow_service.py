@@ -4,11 +4,33 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.schema import ensure_workflow_table
 from tender_killer.storage import TenderStore
 
 
-WORKFLOW_STATUSES = frozenset(("new", "opened", "interesting", "in_progress", "skipped", "archive"))
+FINANCE_TRIGGER_WORKFLOW_STATUSES = frozenset(
+    (
+        "won",
+        "contract_signed",
+        "contracting",
+        "accepted",
+        "supplied",
+        "waiting_payment",
+        "paid",
+    )
+)
+WORKFLOW_STATUSES = frozenset(
+    (
+        "new",
+        "opened",
+        "interesting",
+        "in_progress",
+        "skipped",
+        "archive",
+        *FINANCE_TRIGGER_WORKFLOW_STATUSES,
+    )
+)
 
 
 def save_tender_workflow(
@@ -42,10 +64,12 @@ def save_tender_workflow(
             """,
             (source, external_id, workflow_status, workflow_note),
         )
+    if workflow_status in FINANCE_TRIGGER_WORKFLOW_STATUSES:
+        from tender_killer.finance_service import create_finance_deal_from_tender
+
+        create_finance_deal_from_tender(database_path, source, external_id, trigger=f"workflow:{workflow_status}")
     return {"workflow_status": workflow_status, "workflow_note": workflow_note}
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)

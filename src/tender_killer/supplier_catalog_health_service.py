@@ -15,6 +15,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from tender_killer import supplier_browser_fetcher
+from tender_killer.database import connect_database
 from tender_killer.schema import initialize_schema
 from tender_killer.supplier_catalog_presets import SUPPLIER_CATALOG_PRESETS
 from tender_killer.supplier_provider_policy import ACTION_BROWSER_FETCH
@@ -180,8 +181,7 @@ def _write_cached_catalog_health(database_path: str | Path, payload: dict[str, A
 def _connect_cache(database_path: str | Path) -> sqlite3.Connection:
     path = Path(database_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path)
-    connection.row_factory = sqlite3.Row
+    connection = connect_database(path)
     initialize_schema(connection)
     return connection
 

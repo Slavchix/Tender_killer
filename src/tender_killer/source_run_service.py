@@ -5,14 +5,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from tender_killer.database import connect_database
 from tender_killer.normalization import parse_datetime
 from tender_killer.schema import ensure_source_runs_table
 from tender_killer.storage import TenderStore
 
 
 SOURCE_STATUS_LABELS = {
-    "moscow_supplier_portal": "Москва: zakupki.mos.ru",
-    "mosreg_market": "МО: market.mosreg.ru",
+    "moscow_supplier_portal": "Портал поставщиков: Москва",
+    "mosreg_market": "Маркет МО",
 }
 
 
@@ -74,6 +75,4 @@ def _iso(value: Any) -> str | None:
 
 
 def _connect(database_path: str | Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_path)
-    connection.row_factory = sqlite3.Row
-    return connection
+    return connect_database(database_path)

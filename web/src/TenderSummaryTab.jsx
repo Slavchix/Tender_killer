@@ -1,4 +1,6 @@
 import { formatPercent, tenderDecisionNextStep } from './formatters'
+import { TenderCustomerHistoryPanel } from './TenderCustomerHistoryPanel'
+import { TenderCustomerPlansPanel } from './TenderCustomerPlansPanel'
 
 export function TenderSummaryTab({
   tender,
@@ -47,6 +49,9 @@ export function TenderSummaryTab({
           <p>{missingCostInputs ? 'Закрыть недостающие цены в экономике.' : 'Проверить риски и документы перед финальным решением.'}</p>
         </article>
       </div>
+
+      <TenderCustomerHistoryPanel tender={tender} />
+      <TenderCustomerPlansPanel tender={tender} />
     </section>
   )
 }

@@ -30,6 +30,10 @@ from tender_killer.api_economics_handlers import update_product_profile_economic
 from tender_killer.api_economics_handlers import update_product_profile_supplier_catalog_presets
 from tender_killer.api_response import ApiResponse
 from tender_killer.api_routes import parse_database_table_path
+from tender_killer.api_routes import parse_finance_deal_path
+from tender_killer.api_routes import parse_finance_operation_path
+from tender_killer.api_routes import parse_finance_partner_path
+from tender_killer.api_routes import parse_finance_tax_settings_path
 from tender_killer.api_routes import parse_tender_path
 from tender_killer.config import Settings
 from tender_killer.dashboard_queue_service import build_dashboard_queues_payload
@@ -37,6 +41,26 @@ from tender_killer.database_view_service import get_database_table_payload
 from tender_killer.database_view_service import list_database_tables_payload
 from tender_killer.document_service import download_tender_documents_payload
 from tender_killer.document_service import extract_tender_document_text_payload
+from tender_killer.finance_service import add_finance_partner_operation
+from tender_killer.finance_service import add_general_finance_operation
+from tender_killer.finance_service import add_finance_operation
+from tender_killer.finance_service import add_finance_position
+from tender_killer.finance_service import build_finance_export_response
+from tender_killer.finance_service import build_finance_summary
+from tender_killer.finance_service import build_finance_template_response
+from tender_killer.finance_service import create_finance_partner
+from tender_killer.finance_service import create_finance_deal_from_tender
+from tender_killer.finance_service import delete_finance_operation
+from tender_killer.finance_service import get_finance_deal
+from tender_killer.finance_service import get_finance_tax_settings
+from tender_killer.finance_service import list_finance_deals
+from tender_killer.finance_service import list_finance_operations
+from tender_killer.finance_service import list_finance_partners
+from tender_killer.finance_service import refresh_finance_deal_snapshot
+from tender_killer.finance_service import update_finance_deal_status
+from tender_killer.finance_service import update_finance_operation
+from tender_killer.finance_service import update_finance_partner
+from tender_killer.finance_service import update_finance_tax_settings
 from tender_killer.market_state_import_service import import_tender_market_state
 from tender_killer.notification_service import send_tender_notification_payload
 from tender_killer.price_discovery_job_service import get_tender_price_discovery_job
@@ -75,6 +99,7 @@ API_CAPABILITIES: tuple[str, ...] = (
     "price_discovery_run",
     "price_discovery_jobs",
     "analysis_workflow",
+    "finance_report",
 )
 
 
@@ -135,6 +160,54 @@ def handle_get_request(database_path: str | Path, path: str, query: dict[str, st
         )
     if path == "/api/dashboard/queues":
         return ApiResponse(build_dashboard_queues_payload(database_path, query))
+    if path == "/api/finance/summary":
+        return ApiResponse(
+            build_finance_summary(
+                database_path,
+                period_start=query.get("period_start"),
+                period_end=query.get("period_end"),
+            )
+        )
+    if path == "/api/finance/deals":
+        return ApiResponse(list_finance_deals(database_path, query))
+    if path == "/api/finance/operations":
+        return ApiResponse(list_finance_operations(database_path, query))
+    if path == "/api/finance/partners":
+        return ApiResponse(list_finance_partners(database_path))
+    if path == "/api/finance/tax-settings":
+        return ApiResponse(get_finance_tax_settings(database_path, _integer_query_value(query.get("year"), default=0) or None))
+    if path == "/api/finance/taxes":
+        summary = build_finance_summary(
+            database_path,
+            period_start=query.get("period_start"),
+            period_end=query.get("period_end"),
+        )
+        settings = get_finance_tax_settings(database_path, _integer_query_value(query.get("year"), default=0) or None)
+        return ApiResponse({"ok": True, "summary": summary, "settings": settings.get("settings"), "note": settings.get("note")})
+    if path == "/api/finance/template.xlsx":
+        return ApiResponse(build_finance_template_response(database_path), kind="binary")
+    if path == "/api/finance/export.xlsx":
+        return ApiResponse(
+            build_finance_export_response(
+                database_path,
+                period_start=query.get("period_start"),
+                period_end=query.get("period_end"),
+            ),
+            kind="binary",
+        )
+    if path.startswith("/api/finance/deals/"):
+        route = parse_finance_deal_path(path)
+        if route is None:
+            return ApiResponse({"error": "invalid finance deal path"}, status=400)
+        try:
+            return ApiResponse(get_finance_deal(database_path, route.deal_id))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+    if path.startswith("/api/finance/tax-settings/"):
+        route = parse_finance_tax_settings_path(path)
+        if route is None:
+            return ApiResponse({"error": "invalid finance tax settings path"}, status=400)
+        return ApiResponse(get_finance_tax_settings(database_path, route.year))
     if path == "/api/price-memory":
         return ApiResponse(
             list_price_memory_payload(
@@ -238,6 +311,64 @@ def handle_post_request(
             return ApiResponse({"error": str(exc)}, status=400)
         except KeyError as exc:
             return ApiResponse({"error": str(exc)}, status=404)
+    if path.startswith("/api/tenders/") and path.endswith("/finance/create"):
+        route = parse_tender_path(path, suffix="finance/create")
+        if route is None:
+            return ApiResponse({"error": "invalid finance create path"}, status=400)
+        try:
+            return ApiResponse(create_finance_deal_from_tender(database_path, route.source, route.external_id))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    if path.startswith("/api/finance/deals/") and path.endswith("/snapshot/refresh"):
+        route = parse_finance_deal_path(path, suffix="snapshot/refresh")
+        if route is None:
+            return ApiResponse({"error": "invalid finance snapshot refresh path"}, status=400)
+        try:
+            return ApiResponse(refresh_finance_deal_snapshot(database_path, route.deal_id))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+    if path.startswith("/api/finance/deals/") and path.endswith("/positions"):
+        route = parse_finance_deal_path(path, suffix="positions")
+        if route is None:
+            return ApiResponse({"error": "invalid finance positions path"}, status=400)
+        try:
+            return ApiResponse(add_finance_position(database_path, route.deal_id, body))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    if path.startswith("/api/finance/deals/") and path.endswith("/operations"):
+        route = parse_finance_deal_path(path, suffix="operations")
+        if route is None:
+            return ApiResponse({"error": "invalid finance operations path"}, status=400)
+        try:
+            return ApiResponse(add_finance_operation(database_path, route.deal_id, body))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    if path == "/api/finance/operations/general":
+        try:
+            return ApiResponse(add_general_finance_operation(database_path, body))
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    if path == "/api/finance/partners":
+        try:
+            return ApiResponse(create_finance_partner(database_path, body))
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    if path.startswith("/api/finance/partners/") and path.endswith("/operations"):
+        route = parse_finance_partner_path(path, suffix="operations")
+        if route is None:
+            return ApiResponse({"error": "invalid finance partner operations path"}, status=400)
+        try:
+            return ApiResponse(add_finance_partner_operation(database_path, route.partner_id, body))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
     if path.startswith("/api/tenders/") and path.endswith("/workflow"):
         route = parse_tender_path(path, suffix="workflow")
         if route is None:
@@ -308,4 +439,61 @@ def handle_post_request(
         if route is None:
             return ApiResponse({"error": "invalid product profiles rebuild path"}, status=400)
         return ApiResponse(rebuild_product_profiles(database_path, route.source, route.external_id))
+    return ApiResponse({"error": "not found"}, status=404)
+
+
+def handle_patch_request(database_path: str | Path, path: str, body: dict[str, Any]) -> ApiResponse:
+    if path.startswith("/api/finance/deals/"):
+        route = parse_finance_deal_path(path)
+        if route is not None:
+            try:
+                return ApiResponse(update_finance_deal_status(database_path, route.deal_id, body))
+            except KeyError as exc:
+                return ApiResponse({"error": str(exc)}, status=404)
+            except ValueError as exc:
+                return ApiResponse({"error": str(exc)}, status=400)
+    if path.startswith("/api/finance/operations/"):
+        route = parse_finance_operation_path(path)
+        if route is None:
+            return ApiResponse({"error": "invalid finance operation path"}, status=400)
+        try:
+            return ApiResponse(update_finance_operation(database_path, route.operation_id, body))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    if path.startswith("/api/finance/partners/"):
+        route = parse_finance_partner_path(path)
+        if route is None:
+            return ApiResponse({"error": "invalid finance partner path"}, status=400)
+        try:
+            return ApiResponse(update_finance_partner(database_path, route.partner_id, body))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    return ApiResponse({"error": "not found"}, status=404)
+
+
+def handle_put_request(database_path: str | Path, path: str, body: dict[str, Any]) -> ApiResponse:
+    if path.startswith("/api/finance/tax-settings/"):
+        route = parse_finance_tax_settings_path(path)
+        if route is None:
+            return ApiResponse({"error": "invalid finance tax settings path"}, status=400)
+        try:
+            return ApiResponse(update_finance_tax_settings(database_path, route.year, body))
+        except ValueError as exc:
+            return ApiResponse({"error": str(exc)}, status=400)
+    return ApiResponse({"error": "not found"}, status=404)
+
+
+def handle_delete_request(database_path: str | Path, path: str) -> ApiResponse:
+    if path.startswith("/api/finance/operations/"):
+        route = parse_finance_operation_path(path)
+        if route is None:
+            return ApiResponse({"error": "invalid finance operation path"}, status=400)
+        try:
+            return ApiResponse(delete_finance_operation(database_path, route.operation_id))
+        except KeyError as exc:
+            return ApiResponse({"error": str(exc)}, status=404)
     return ApiResponse({"error": "not found"}, status=404)

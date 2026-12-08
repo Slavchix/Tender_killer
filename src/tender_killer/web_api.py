@@ -9,8 +9,11 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from tender_killer.api_handlers import ApiResponse
+from tender_killer.api_handlers import handle_delete_request
 from tender_killer.api_handlers import handle_get_request
+from tender_killer.api_handlers import handle_patch_request
 from tender_killer.api_handlers import handle_post_request
+from tender_killer.api_handlers import handle_put_request
 from tender_killer.config import Settings
 from tender_killer.web_search_runner import WebAutoSearchScheduler
 from tender_killer.web_search_runner import WebSearchRunner
@@ -45,6 +48,37 @@ class TenderApiHandler(BaseHTTPRequestHandler):
             )
         except ValueError as exc:
             self._send_json({"error": str(exc)}, status=400)
+        except KeyError as exc:
+            self._send_json({"error": str(exc)}, status=404)
+        except Exception as exc:  # noqa: BLE001 - API must return JSON errors in local dev.
+            self._send_json({"error": str(exc)}, status=500)
+
+    def do_PATCH(self) -> None:  # noqa: N802 - stdlib API name.
+        parsed = urlparse(self.path)
+        try:
+            self._send_api_response(handle_patch_request(self.database_path, parsed.path, self._read_json_body()))
+        except ValueError as exc:
+            self._send_json({"error": str(exc)}, status=400)
+        except KeyError as exc:
+            self._send_json({"error": str(exc)}, status=404)
+        except Exception as exc:  # noqa: BLE001 - API must return JSON errors in local dev.
+            self._send_json({"error": str(exc)}, status=500)
+
+    def do_PUT(self) -> None:  # noqa: N802 - stdlib API name.
+        parsed = urlparse(self.path)
+        try:
+            self._send_api_response(handle_put_request(self.database_path, parsed.path, self._read_json_body()))
+        except ValueError as exc:
+            self._send_json({"error": str(exc)}, status=400)
+        except KeyError as exc:
+            self._send_json({"error": str(exc)}, status=404)
+        except Exception as exc:  # noqa: BLE001 - API must return JSON errors in local dev.
+            self._send_json({"error": str(exc)}, status=500)
+
+    def do_DELETE(self) -> None:  # noqa: N802 - stdlib API name.
+        parsed = urlparse(self.path)
+        try:
+            self._send_api_response(handle_delete_request(self.database_path, parsed.path))
         except KeyError as exc:
             self._send_json({"error": str(exc)}, status=404)
         except Exception as exc:  # noqa: BLE001 - API must return JSON errors in local dev.
@@ -93,7 +127,7 @@ class TenderApiHandler(BaseHTTPRequestHandler):
 
     def _send_cors_headers(self) -> None:
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
 

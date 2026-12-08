@@ -29,10 +29,16 @@ PAGINATION_BAR_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "P
 TENDER_DETAILS_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderDetails.jsx"
 TENDER_DETAILS_SHARED_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderDetailsShared.jsx"
 TENDER_DETAIL_ACTIONS_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderDetailActions.jsx"
+TENDER_CUSTOMER_HISTORY_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderCustomerHistoryPanel.jsx"
+TENDER_CUSTOMER_PLANS_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderCustomerPlansPanel.jsx"
+FINANCE_REPORT_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "FinanceReportPage.jsx"
+STYLES_FINANCE_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "styles.finance.css"
 TENDER_MARKET_STATE_IMPORT_SOURCE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "TenderMarketStateImport.jsx"
 )
 TENDER_DETAILS_HEADER_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderDetailsHeader.jsx"
+PROCEDURE_BADGE_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "ProcedureBadge.jsx"
+PROCEDURE_DISPLAY_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "procedureDisplay.js"
 TENDER_DETAILS_STATUS_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderDetailsStatusStack.jsx"
 TENDER_DETAILS_TABS_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderDetailsTabs.jsx"
 TENDER_DETAILS_NAVIGATION_SOURCE = Path(__file__).resolve().parents[1] / "web" / "src" / "TenderDetailsNavigation.jsx"
@@ -101,8 +107,14 @@ TENDER_ECONOMICS_SUPPLIERS_SOURCE = Path(__file__).resolve().parents[1] / "web" 
 TENDER_ECONOMICS_PRICE_CANDIDATE_MODEL_SOURCE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsPriceCandidateModel.js"
 )
+TENDER_ECONOMICS_PRICE_CANDIDATE_LABELS_SOURCE = (
+    Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsPriceCandidateLabels.js"
+)
 TENDER_ECONOMICS_PRICE_CANDIDATE_QUEUE_SOURCE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsPriceCandidateQueue.jsx"
+)
+TENDER_ECONOMICS_PRICE_CANDIDATE_CARD_SOURCE = (
+    Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsPriceCandidateCard.jsx"
 )
 TENDER_ECONOMICS_BEST_PRICE_CANDIDATE_SOURCE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsBestPriceCandidate.jsx"
@@ -115,6 +127,9 @@ TENDER_ECONOMICS_SUPPLIER_DISCOVERY_SOURCE = (
 )
 TENDER_ECONOMICS_SUPPLIER_DISCOVERY_DIAGNOSTICS_SOURCE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsSupplierDiscoveryDiagnostics.jsx"
+)
+TENDER_ECONOMICS_SUPPLIER_DISCOVERY_DIAGNOSTICS_MODEL_SOURCE = (
+    Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsSupplierDiscoveryDiagnosticsModel.js"
 )
 TENDER_ECONOMICS_SUPPLIER_SEARCH_PREVIEW_SOURCE = (
     Path(__file__).resolve().parents[1] / "web" / "src" / "TenderEconomicsSupplierSearchPreview.jsx"
@@ -191,6 +206,7 @@ def read_styles_source() -> str:
             read_css_source(STYLES_DETAIL_SOURCE),
             read_css_source(STYLES_ANALYSIS_SOURCE),
             read_css_source(STYLES_ECONOMICS_SOURCE),
+            read_css_source(STYLES_FINANCE_SOURCE) if STYLES_FINANCE_SOURCE.exists() else "",
         )
     )
 
@@ -199,6 +215,41 @@ def _css_rule(source: str, selector: str) -> str:
     start = source.index(selector)
     end = source.index("}", start)
     return source[start:end]
+
+
+def test_finance_report_frontend_is_reachable_from_navigation_and_tender_card():
+    app_source = APP_SOURCE.read_text(encoding="utf-8")
+    api_source = API_SOURCE.read_text(encoding="utf-8")
+    constants_source = CONSTANTS_SOURCE.read_text(encoding="utf-8")
+    actions_source = TENDER_DETAIL_ACTIONS_SOURCE.read_text(encoding="utf-8")
+    finance_source = FINANCE_REPORT_SOURCE.read_text(encoding="utf-8")
+    finance_styles = STYLES_FINANCE_SOURCE.read_text(encoding="utf-8")
+
+    assert "FinanceReportPage" in app_source
+    assert "styles.finance.css" in app_source
+    assert "finance: 'Финансовая отчетность'" in constants_source
+    assert "FileSpreadsheet" in constants_source
+    assert "createFinanceDealFromTender" in api_source
+    assert "fetchFinanceSummary" in api_source
+    assert "updateFinanceOperation" in api_source
+    assert "Перенести в финансовую отчетность" in actions_source
+    assert "Открыть в финансовой отчетности" in actions_source
+    assert "История заказчика" in actions_source
+    assert "Планы заказчика" in actions_source
+    assert "data-customer-history-panel" in actions_source
+    assert "data-customer-plans-panel" in actions_source
+    assert "['overview', 'Обзор', LayoutDashboard]" in finance_source
+    assert "['deals', 'Сделки', BriefcaseBusiness]" in finance_source
+    assert "['money', 'Деньги', WalletCards]" in finance_source
+    assert "['company', 'Компания', Building2]" in finance_source
+    assert "FinanceOverviewTab" in finance_source
+    assert "FinanceMoneyTab" in finance_source
+    assert "FinanceCompanyTab" in finance_source
+    assert "buildUpcomingPayments" in finance_source
+    assert "Налог УСН считается по фактическому поступлению денег" in finance_source
+    assert ".finance-workspace" in finance_styles
+    assert find_mojibake(finance_source, FINANCE_REPORT_SOURCE) == []
+    assert find_mojibake(finance_styles, STYLES_FINANCE_SOURCE) == []
 
 
 def test_analysis_css_is_split_by_workspace_zone():
@@ -260,16 +311,19 @@ def test_tender_cockpit_exposes_normalized_metadata_filters():
     constants_source = CONSTANTS_SOURCE.read_text(encoding="utf-8")
     filters_source = FILTERS_PANEL_SOURCE.read_text(encoding="utf-8")
 
-    for key in ("source_family", "procedure_type", "customer_inn", "deadline_hours"):
+    for key in ("source_family", "procedure_type", "legal_method", "customer_inn", "deadline_hours"):
         assert f"{key}: ''" in constants_source
 
     assert "export const regionOptions" in constants_source
     assert "export const deadlineOptions" in constants_source
+    assert "export const procedureLegalMethodOptions" in constants_source
     assert "value: '12'" in constants_source
     assert "value: 'Краснодарский край'" in constants_source
     assert "value: 'Республика Татарстан'" in constants_source
     assert "deadlineOptions.map" in filters_source
     assert "onUpdateFilter('deadline_hours'" in filters_source
+    assert "procedureLegalMethodOptions.map" in filters_source
+    assert "onUpdateFilter('legal_method'" in filters_source
     assert "regionOptions.map" in filters_source
     assert "name=\"region\"" in filters_source
     assert "onUpdateFilter('region'" in filters_source
@@ -559,12 +613,15 @@ def test_frontend_uses_dedicated_filters_panel_module():
     assert "onToggleCollapsed" in filters_source
     assert "sourceOptions.map" in filters_source
     assert "deadlineOptions.map" in filters_source
+    assert "procedureLegalMethodOptions.map" in filters_source
     assert "regionOptions.map" in filters_source
     assert "procedureTypeOptions.map" not in filters_source
     assert "sourceSelectValue(filters.source)" in filters_source
     assert "filters.deadline_hours" in filters_source
+    assert "filters.legal_method" in filters_source
     assert "onUpdateFilter('source'" in filters_source
     assert "onUpdateFilter('deadline_hours'" in filters_source
+    assert "onUpdateFilter('legal_method'" in filters_source
     assert "function FiltersPanel" not in app_source
     assert find_mojibake(app_source, APP_SOURCE) == []
     assert find_mojibake(filters_source, FILTERS_PANEL_SOURCE) == []
@@ -612,6 +669,8 @@ def test_frontend_uses_dedicated_tender_list_module():
     assert "function TenderListItem" in tender_list_source
     assert "tender-list" in tender_list_source
     assert "PaginationBar" in tender_list_source
+    assert "from './ProcedureBadge'" in tender_list_source
+    assert "<ProcedureBadge tender={tender} />" in tender_list_source
     assert "onTenderSelect(tender)" in tender_list_source
     assert "TenderListDecisionCues" in tender_list_source
     assert "row-insights" in tender_list_source
@@ -1146,19 +1205,15 @@ def test_frontend_uses_dedicated_tender_decision_strip_module():
     assert "documentStatusCounts" in strip_source
     assert "tenderDecisionLabel" in strip_source
     assert "tender.decision?.metrics" in strip_source
-    assert "tender.decision?.reasons" in strip_source
-    assert "tender.decision?.blockers" in strip_source
-    assert "tender.decision?.reason_tree" in strip_source
-    assert "decision-tree" in strip_source
-    assert "decisionTree.positive" in strip_source
-    assert "decisionTree.negative" in strip_source
-    assert "decisionTree.actions" in strip_source
-    assert "decision-strip-explanation" in strip_source
-    assert "decision-strip-blockers" in strip_source
-    assert ".decision-tree" in styles_source
-    assert ".decision-tree-branch" in styles_source
-    assert ".decision-strip-explanation" in styles_source
-    assert ".decision-strip-blockers" in styles_source
+    assert "tender.decision?.reason_tree" not in strip_source
+    assert "decision-tree" not in strip_source
+    assert "Помогает" not in strip_source
+    assert "Мешает" not in strip_source
+    assert "Что сделать" not in strip_source
+    assert "decision-strip-explanation" not in strip_source
+    assert ".decision-tree" not in styles_source
+    assert ".decision-tree-branch" not in styles_source
+    assert ".decision-strip-explanation" not in styles_source
     assert "function decisionLabel" not in strip_source
     assert "export function PriceChangeBanner" in price_change_source
     assert "price-change-banner" in price_change_source
@@ -1216,6 +1271,8 @@ def test_tender_details_uses_dedicated_header_module():
     assert "formatDate" in header_source
     assert "sourceLabels" in header_source
     assert "workflowLabels" in header_source
+    assert "from './ProcedureBadge'" in header_source
+    assert "<ProcedureBadge tender={tender} />" in header_source
     assert "details-header" in header_source
     assert "<TenderDetailsHeader tender={tender} />" in tender_details_source
     assert "details-header" not in tender_details_source
@@ -1227,6 +1284,7 @@ def test_tender_details_uses_dedicated_header_module():
     assert "workflowLabels" not in tender_details_source
     assert find_mojibake(tender_details_source, TENDER_DETAILS_SOURCE) == []
     assert find_mojibake(header_source, TENDER_DETAILS_HEADER_SOURCE) == []
+    assert find_mojibake(PROCEDURE_BADGE_SOURCE.read_text(encoding="utf-8"), PROCEDURE_BADGE_SOURCE) == []
 
 
 def test_tender_details_uses_dedicated_status_stack_module():
@@ -1733,17 +1791,59 @@ def test_product_profile_renders_fulfillment_requirements():
 
 def test_tender_overview_surfaces_compact_customer_eis_panel():
     source = TENDER_OVERVIEW_TAB_SOURCE.read_text(encoding="utf-8")
+    summary_source = TENDER_SUMMARY_TAB_SOURCE.read_text(encoding="utf-8")
+    history_source = TENDER_CUSTOMER_HISTORY_SOURCE.read_text(encoding="utf-8")
+    plans_source = TENDER_CUSTOMER_PLANS_SOURCE.read_text(encoding="utf-8")
     styles = read_styles_source()
 
     assert "CustomerEisPanel" in source
+    assert "TenderCustomerHistoryPanel" in source
+    assert "TenderCustomerHistoryPanel" in summary_source
+    assert "TenderCustomerPlansPanel" in summary_source
     assert "tender.customer_risk_profile" in source
+    assert "tender.customer_history" in history_source
+    assert "tender.customer_purchase_plans" in plans_source
     assert "tender.eis_reference" in source
     assert "customer-eis-panel" in source
+    assert "customer-history-panel" in history_source
+    assert "customer-plans-panel" in plans_source
+    assert "customer-plans-link" in plans_source
+    assert "customer-history-item" in history_source
     assert "customer-eis-link" in source
     assert "eis_reference.links" in source
     assert ".customer-eis-panel" in styles
+    assert ".customer-history-panel" in styles
+    assert ".customer-plans-panel" in styles
+    assert ".customer-plans-link" in styles
+    assert ".customer-history-item" in styles
     assert ".customer-eis-links" in styles
     assert find_mojibake(source, TENDER_OVERVIEW_TAB_SOURCE) == []
+    assert find_mojibake(summary_source, TENDER_SUMMARY_TAB_SOURCE) == []
+    assert find_mojibake(history_source, TENDER_CUSTOMER_HISTORY_SOURCE) == []
+    assert find_mojibake(plans_source, TENDER_CUSTOMER_PLANS_SOURCE) == []
+
+
+def test_tender_overview_surfaces_procedure_classification_explanation():
+    source = TENDER_OVERVIEW_TAB_SOURCE.read_text(encoding="utf-8")
+    styles = read_styles_source()
+    display_source = PROCEDURE_DISPLAY_SOURCE.read_text(encoding="utf-8")
+
+    assert "ProcedureClassificationPanel" in source
+    assert "from './ProcedureBadge'" in source
+    assert "procedureEvidenceItems" in source
+    assert "procedureMeaning" in source
+    assert "procedure-classification-panel" in source
+    assert ".procedure-chip" in styles
+    assert ".procedure-classification-panel" in styles
+    assert "mini_auction" in display_source
+    assert "Котировочная сессия" in display_source
+    assert "Запрос котировок 44-ФЗ" in display_source
+    assert "SOURCE_FALLBACKS" in display_source
+    assert "mosreg_market" in display_source
+    assert "Малая закупка МО" in display_source
+    assert "source_family || tender?.source" in display_source
+    assert find_mojibake(source, TENDER_OVERVIEW_TAB_SOURCE) == []
+    assert find_mojibake(display_source, PROCEDURE_DISPLAY_SOURCE) == []
 
 
 def test_dashboard_surfaces_customer_review_queue_in_right_rail():
@@ -1916,13 +2016,18 @@ def test_product_profile_renders_supplier_option_form():
         else ""
     )
     price_candidate_queue_source = TENDER_ECONOMICS_PRICE_CANDIDATE_QUEUE_SOURCE.read_text(encoding="utf-8")
+    price_candidate_card_source = TENDER_ECONOMICS_PRICE_CANDIDATE_CARD_SOURCE.read_text(encoding="utf-8")
     candidate_model_source = TENDER_ECONOMICS_PRICE_CANDIDATE_MODEL_SOURCE.read_text(encoding="utf-8")
+    candidate_labels_source = TENDER_ECONOMICS_PRICE_CANDIDATE_LABELS_SOURCE.read_text(encoding="utf-8")
     discovery_source = (
         TENDER_ECONOMICS_SUPPLIER_DISCOVERY_SOURCE.read_text(encoding="utf-8")
         if TENDER_ECONOMICS_SUPPLIER_DISCOVERY_SOURCE.exists()
         else ""
     )
     discovery_diagnostics_source = TENDER_ECONOMICS_SUPPLIER_DISCOVERY_DIAGNOSTICS_SOURCE.read_text(encoding="utf-8")
+    discovery_diagnostics_model_source = (
+        TENDER_ECONOMICS_SUPPLIER_DISCOVERY_DIAGNOSTICS_MODEL_SOURCE.read_text(encoding="utf-8")
+    )
     search_preview_source = TENDER_ECONOMICS_SUPPLIER_SEARCH_PREVIEW_SOURCE.read_text(encoding="utf-8")
     options_source = (
         TENDER_ECONOMICS_SUPPLIER_OPTIONS_SOURCE.read_text(encoding="utf-8")
@@ -2004,9 +2109,9 @@ def test_product_profile_renders_supplier_option_form():
     assert "price_candidates" in source
     assert "PriceCandidateQueue" in source
     assert "tenderReferenceUnitPrice(profile)" in price_candidate_queue_source
-    assert "priceComparisonForUnitPrice(candidateUnitPrice, tenderUnitPrice)" in price_candidate_queue_source
-    assert "price-candidate-reference-price" in price_candidate_queue_source
-    assert "price-candidate-price-delta" in price_candidate_queue_source
+    assert "priceComparisonForUnitPrice(candidateUnitPrice, tenderUnitPrice)" in price_candidate_card_source
+    assert "price-candidate-reference-price" in price_candidate_card_source
+    assert "price-candidate-price-delta" in price_candidate_card_source
     assert "candidateQueueBuckets" in source
     assert "queuedCandidateCount" in source
     assert "reviewStatus !== 'pending'" in candidate_model_source
@@ -2014,30 +2119,30 @@ def test_product_profile_renders_supplier_option_form():
     assert "PriceCandidatesEmptyState" in source
     assert "ссылку на товар" in source
     assert "прайса/КП" in source
-    assert "formatSupplierStock(candidate)" in price_candidate_queue_source
+    assert "formatSupplierStock(candidate)" in price_candidate_card_source
     assert "formatSupplierStock(option)" in options_source
-    assert "candidate.score" in price_candidate_queue_source
-    assert "` · оценка ${candidate.score}`" in price_candidate_queue_source
-    assert "` · score ${candidate.score}`" not in price_candidate_queue_source
+    assert "candidate.score" in price_candidate_card_source
+    assert "` · оценка ${candidate.score}`" in price_candidate_card_source
+    assert "` · score ${candidate.score}`" not in price_candidate_card_source
     assert "formatSourceKindLabel" in candidate_model_source
-    assert "price_memory: 'Память цен'" in candidate_model_source
-    assert "supplier_default_delivery: 'доставка по правилу'" in candidate_model_source
-    assert "supplier_default_vat_included: 'НДС по правилу'" in candidate_model_source
+    assert "price_memory: 'Память цен'" in candidate_labels_source
+    assert "supplier_default_delivery: 'доставка по правилу'" in candidate_labels_source
+    assert "supplier_default_vat_included: 'НДС по правилу'" in candidate_labels_source
     assert "Правило" in candidate_model_source
-    assert "Цена за единицу" in candidate_model_source
-    assert "Прайс" in candidate_model_source
-    assert "candidate match reasons" not in price_candidate_queue_source
-    assert "candidate.quality_status" in price_candidate_queue_source
-    assert "candidate.quality_flags" in price_candidate_queue_source
-    assert "candidate.match_reasons" in price_candidate_queue_source
-    assert "candidate.raw_payload?.match_reasons" in price_candidate_queue_source
-    assert "priceCandidateReasonLabel" in price_candidate_queue_source
-    assert "price-candidate-reasons" in price_candidate_queue_source
-    assert "priceCandidateQualityLabel" in price_candidate_queue_source
-    assert "готова к расчету" in candidate_model_source
-    assert "не брать автоматически" in candidate_model_source
-    assert "Принять цену" in price_candidate_queue_source
-    assert "Отклонить" in price_candidate_queue_source
+    assert "Цена за единицу" in candidate_labels_source
+    assert "Прайс" in candidate_labels_source
+    assert "candidate match reasons" not in price_candidate_card_source
+    assert "candidate.quality_status" in price_candidate_card_source
+    assert "candidate.quality_flags" in price_candidate_card_source
+    assert "candidate.match_reasons" in price_candidate_card_source
+    assert "candidate.raw_payload?.match_reasons" in price_candidate_card_source
+    assert "priceCandidateReasonLabel" in price_candidate_card_source
+    assert "price-candidate-reasons" in price_candidate_card_source
+    assert "priceCandidateQualityLabel" in price_candidate_card_source
+    assert "готова к расчету" in candidate_labels_source
+    assert "не брать автоматически" in candidate_labels_source
+    assert "Принять цену" in price_candidate_card_source
+    assert "Отклонить" in price_candidate_card_source
     assert "supplier_options" in source
     assert "SupplierOptionsList" in source
     assert "searching: 'Поиск'" in formatter_source
@@ -2055,9 +2160,9 @@ def test_product_profile_renders_supplier_option_form():
     assert "diagnosticsOpen" in discovery_source
     assert "discovery?.status === 'no_candidates'" in discovery_source
     assert "Кандидаты не найдены" in discovery_source
-    assert "Цена не прочиталась автоматически" in discovery_diagnostics_source
-    assert "Сайт поставщика заблокировал автоматическую проверку" in discovery_diagnostics_source
-    assert "Страница прочиталась, но товар не совпал с позицией" in discovery_diagnostics_source
+    assert "Цена не прочиталась автоматически" in discovery_diagnostics_model_source
+    assert "Сайт поставщика заблокировал автоматическую проверку" in discovery_diagnostics_model_source
+    assert "Страница прочиталась, но товар не совпал с позицией" in discovery_diagnostics_model_source
     assert "candidates.length > 0" in discovery_source
     assert "collector_diagnostics" in discovery_source
     assert "diagnostics.pages_fetched" in discovery_diagnostics_source
@@ -2065,12 +2170,12 @@ def test_product_profile_renders_supplier_option_form():
     assert "diagnostics.links_skipped" in discovery_diagnostics_source
     assert "diagnostics.errors" in discovery_diagnostics_source
     assert "diagnostics.intent_rejection_reasons" in discovery_diagnostics_source
-    assert "formatIntentRejectionReason" in discovery_diagnostics_source
+    assert "formatIntentRejectionReason" in discovery_diagnostics_model_source
     assert "supplier-discovery-rejection-reasons" in discovery_diagnostics_source
     assert "compactDiscoveryErrors(errors)" in discovery_diagnostics_source
-    assert "formatDiscoveryError(error)" in discovery_diagnostics_source
-    assert "Сайт требует браузерную проверку" in discovery_diagnostics_source
-    assert "Добавь ссылку на товар вручную" in discovery_diagnostics_source
+    assert "formatDiscoveryError(error)" in discovery_diagnostics_model_source
+    assert "Сайт требует браузерную проверку" in discovery_diagnostics_model_source
+    assert "Добавь ссылку на товар вручную" in discovery_diagnostics_model_source
     assert "errors.join(' · ')" not in discovery_diagnostics_source
     assert "supplierConfidenceLabel(candidate.confidence)" in discovery_source
     assert "candidate.provider" in discovery_source
@@ -2127,9 +2232,15 @@ def test_product_profile_renders_supplier_option_form():
     assert find_mojibake(source, TENDER_ECONOMICS_SUPPLIERS_SOURCE) == []
     assert find_mojibake(manual_supplier_price_source, TENDER_ECONOMICS_MANUAL_SUPPLIER_PRICE_PANEL_SOURCE) == []
     assert find_mojibake(price_candidate_queue_source, TENDER_ECONOMICS_PRICE_CANDIDATE_QUEUE_SOURCE) == []
+    assert find_mojibake(price_candidate_card_source, TENDER_ECONOMICS_PRICE_CANDIDATE_CARD_SOURCE) == []
     assert find_mojibake(candidate_model_source, TENDER_ECONOMICS_PRICE_CANDIDATE_MODEL_SOURCE) == []
+    assert find_mojibake(candidate_labels_source, TENDER_ECONOMICS_PRICE_CANDIDATE_LABELS_SOURCE) == []
     assert find_mojibake(discovery_source, TENDER_ECONOMICS_SUPPLIER_DISCOVERY_SOURCE) == []
     assert find_mojibake(discovery_diagnostics_source, TENDER_ECONOMICS_SUPPLIER_DISCOVERY_DIAGNOSTICS_SOURCE) == []
+    assert find_mojibake(
+        discovery_diagnostics_model_source,
+        TENDER_ECONOMICS_SUPPLIER_DISCOVERY_DIAGNOSTICS_MODEL_SOURCE,
+    ) == []
     assert find_mojibake(search_preview_source, TENDER_ECONOMICS_SUPPLIER_SEARCH_PREVIEW_SOURCE) == []
     assert find_mojibake(options_source, TENDER_ECONOMICS_SUPPLIER_OPTIONS_SOURCE) == []
     assert find_mojibake(forms_source, TENDER_ECONOMICS_FORMS_SOURCE) == []
@@ -3413,6 +3524,7 @@ def test_economics_tab_supports_bulk_best_supplier_selection():
     price_actions_source = USE_TENDER_PRICE_CANDIDATE_ACTIONS_SOURCE.read_text(encoding="utf-8")
     details_source = TENDER_DETAILS_SOURCE.read_text(encoding="utf-8")
     economics_source = TENDER_ECONOMICS_TAB_SOURCE.read_text(encoding="utf-8")
+    command_center_source = TENDER_ECONOMICS_COMMAND_CENTER_SOURCE.read_text(encoding="utf-8")
 
     assert "export function autoSelectTenderSupplierOptions" in api_source
     assert "product-profiles/supplier-options/best/select" in api_source
@@ -3436,7 +3548,7 @@ def test_economics_tab_supports_bulk_best_supplier_selection():
     assert "autoSelectingAllSuppliers" in economics_source
     assert "confirmingReadyPriceCandidates" in economics_source
     assert "hasReadyPriceCandidateWithoutCost" in economics_source
-    assert "economics-secondary-menu" in economics_source
+    assert "economics-secondary-menu" in command_center_source
     assert "Готовые цены в расчет" not in economics_source
     assert "Лучшие цены в расчет" not in economics_source
     assert find_mojibake(api_source, API_SOURCE) == []
@@ -3444,6 +3556,7 @@ def test_economics_tab_supports_bulk_best_supplier_selection():
     assert find_mojibake(supplier_actions_hook_source, USE_TENDER_SUPPLIER_PROFILE_ACTIONS_SOURCE) == []
     assert find_mojibake(price_actions_source, USE_TENDER_PRICE_CANDIDATE_ACTIONS_SOURCE) == []
     assert find_mojibake(economics_source, TENDER_ECONOMICS_TAB_SOURCE) == []
+    assert find_mojibake(command_center_source, TENDER_ECONOMICS_COMMAND_CENTER_SOURCE) == []
 
 
 def test_economics_tab_supports_price_candidate_auto_stage():
@@ -3900,6 +4013,9 @@ def test_frontend_exposes_local_market_state_import():
     assert "function apiJson(path, { method = 'GET', body, errorMessage = 'API не отвечает', signal } = {})" in api_source
     assert "options.signal = signal" in api_source
     assert "if (error.name === 'AbortError')" in api_source
+    assert "'Failed to fetch'" in api_source
+    assert "API сейчас недоступен" in api_source
+    assert "Проверь, что dev-сервер запущен" in api_source
     assert "useTenderMarketStateImport" in details_source
     assert "TenderMarketStateImport" in actions_source
     assert "market-import-panel" in import_source

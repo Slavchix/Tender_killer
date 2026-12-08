@@ -40,10 +40,14 @@ class CheckpointAdapter:
 class RefreshingMoscowAdapter:
     source = "moscow_supplier_portal"
 
+    def __init__(self):
+        self.enrich_calls = 0
+
     def fetch(self):
         return []
 
     def enrich_payload(self, payload):
+        self.enrich_calls += 1
         enriched = dict(payload)
         enriched["__detail"] = {
             "id": 10211265,
@@ -438,3 +442,42 @@ def test_pipeline_refreshes_saved_moscow_active_tenders_that_left_active_search(
     assert row["status_normalized"] == "completed"
     assert raw_payload["__detail"]["lastBetCost"] == 13492.2
     assert raw_payload["__detail"]["uniqueSupplierCount"] == 1
+
+
+def test_pipeline_can_skip_saved_moscow_active_refresh_for_web_search(tmp_path):
+    store = TenderStore(tmp_path / "db.sqlite")
+    store.initialize()
+    store.upsert_tender(
+        Tender(
+            source="moscow_supplier_portal",
+            external_id="Auction10211265",
+            url="https://zakupki.mos.ru/auction/10211265",
+            title="РўР РЈР‘Р« Р Р”Р•РўРђР›Р РўР РЈР‘РћРџР РћР’РћР”РћР’",
+            price=13560.0,
+            status="active",
+            raw_payload={
+                "id": "Auction10211265",
+                "auctionId": 10211265,
+                "name": "РўР РЈР‘Р« Р Р”Р•РўРђР›Р РўР РЈР‘РћРџР РћР’РћР”РћР’",
+            },
+        )
+    )
+    adapter = RefreshingMoscowAdapter()
+    pipeline = TenderPipeline(
+        adapters=[adapter],
+        store=store,
+        material_filter=MaterialFilter(),
+        notifier=SpyNotifier(),
+        refresh_saved_active_tenders=False,
+    )
+
+    pipeline.run()
+    with store._connect() as connection:
+        row = connection.execute(
+            "SELECT status, status_normalized FROM tenders WHERE source = ? AND external_id = ?",
+            ("moscow_supplier_portal", "Auction10211265"),
+        ).fetchone()
+
+    assert adapter.enrich_calls == 0
+    assert row["status"] == "active"
+    assert row["status_normalized"] == "active"
